@@ -1,0 +1,31 @@
+# 目录结构
+
+```
+bio-ops-molecule
+├── prediction/                  # 预测类算子
+│   └── flash_attention/         # FlashAttention 独立算子工程（CANN 自定义算子）
+│       ├── attention/           # attention 类算子
+│       │   ├── common/          # attention 类算子公共依赖（FA 前向/反向共用）
+│       │   ├── flash_attention_score/      # FlashAttentionScore 前向算子交付件
+│       │   └── flash_attention_score_grad/ # FlashAttentionScoreGrad 反向算子（dPse 实现版本）
+│       ├── common/              # 基础公共件（stub、公共头、tiling_base）
+│       ├── cmake/               # 构建系统
+│       ├── scripts/             # 打包与工具脚本
+│       ├── build.sh             # 构建入口
+│       └── README.md            # 构建与测试说明（容器环境、opbase、soc 版本）
+├── simulation/                  # 模拟类算子（分子动力学等场景）
+├── docs/                        # 项目文档
+│   └── zh/context/              # 中文说明文档
+├── .gitcode/                    # gitcode 平台 Issue 模板
+├── LICENSE                      # CANN Open Software License Agreement Version 2.0
+├── CONTRIBUTING.md              # 贡献指南
+├── SECURITY.md                  # 安全声明
+├── OAT.xml                      # 开源审查配置
+└── Third_Party_Open_Source_Software_Notice  # 第三方开源软件声明
+```
+
+## 目录说明
+
+- **prediction/**：预测类算子目录，存放 AI 推理/训练加速类算子工程。当前包含 FlashAttention（前向 + 反向 dPse 版本）。
+- **simulation/**：模拟类算子目录，面向分子动力学等科学计算模拟场景，算子工程按 `simulation/<算子类>/` 结构组织，结构与构建方式参考 [prediction/flash_attention](../../../prediction/flash_attention/README.md)。
+- **docs/**：项目文档目录。

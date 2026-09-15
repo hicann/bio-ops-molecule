@@ -1,0 +1,21 @@
+# 编辑器 / IDE
+.idea
+.vscode
+.vs
+*.swp
+cmake-build-*
+
+# Python
+__pycache__/
+*.pyc
+
+# 构建产物
+build/
+build_out/
+output/
+
+# 二进制
+*.so
+*.a
+*.o
+*.run
