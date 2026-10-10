@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file flash_attention_score_grad_proto.cpp
@@ -25,6 +25,7 @@ static const uint64_t INDEX_OUT_2 = 2;
 static const uint64_t INDEX_OUT_3 = 3;
 static const uint64_t INDEX_OUT_4 = 4;
 static const uint64_t INDEX_OUT_5 = 5;
+static const uint64_t INDEX_OUT_6 = 6;
 static const uint64_t INDEX_OUTDTYPE = 11;
 
 ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *context)
@@ -52,7 +53,7 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
     if (inputLayoutStr != "BSH" && inputLayoutStr != "SBH" && inputLayoutStr != "BSND" && inputLayoutStr != "BNSD" &&
         inputLayoutStr != "TND") {
         OP_LOGE(context, "The inputLayout should be BSH/SBH/BSND/BNSD/TND(case-insensitive), but got %s.",
-                  inputLayoutStr.c_str());
+                inputLayoutStr.c_str());
         return GRAPH_FAILED;
     }
 
@@ -77,7 +78,7 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
         sKv = keyShape->GetDim(DIM_NUM_2);
     }
     OP_LOGI(context, "B=%ld, N=%ld, T=%ld, Sq=%ld, Skv=%ld, inputLayout=%s", b, *headNum, t, sQ, sKv,
-              inputLayoutStr.c_str());
+            inputLayoutStr.c_str());
 
     gert::Shape *dqShape = context->GetOutputShape(0);
     OP_CHECK_NULL_WITH_CONTEXT(context, dqShape);
@@ -98,6 +99,9 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
     gert::Shape *dqRopeShape = context->GetOutputShape(4);
 
     gert::Shape *dkRopeShape = context->GetOutputShape(5);
+
+    gert::Shape *dsinkShape = context->GetOutputShape(6);
+
     const gert::Shape *pseShape = context->GetOptionalInputShape(4);
     if (pseShape != nullptr && pseShape->GetShapeSize() != 0) {
         OP_LOGD(context, "pse_shift is not nullptr");
@@ -111,11 +115,16 @@ ge::graphStatus InferShape4FlashAttentionScoreGrad(gert::InferShapeContext *cont
     if (queryRopeShape != nullptr && queryRopeShape->GetShapeSize() != 0) {
         OP_LOGD(context, "queryRope is not nullptr");
         *dqRopeShape = *queryRopeShape;
-    } 
+    }
     const gert::Shape *keyRopeShape = context->GetOptionalInputShape(23);
     if (keyRopeShape != nullptr && keyRopeShape->GetShapeSize() != 0) {
         OP_LOGD(context, "keyRope is not nullptr");
         *dkRopeShape = *keyRopeShape;
+    }
+    const gert::Shape *sinkShape = context->GetOptionalInputShape(24);
+    if (sinkShape != nullptr && sinkShape->GetShapeSize() != 0) {
+        OP_LOGD(context, "sink is not nullptr");
+        *dsinkShape = *sinkShape;
     }
     return GRAPH_SUCCESS;
 }
@@ -146,6 +155,8 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
             context->SetOutputDataType(INDEX_OUT_4, ge::DT_FLOAT16);
             // dk_rope, outidx:5
             context->SetOutputDataType(INDEX_OUT_5, ge::DT_FLOAT16);
+            // dsink, outidx:6
+            context->SetOutputDataType(INDEX_OUT_6, ge::DT_FLOAT);
         } else if (outDtype == 1) {
             // dq, outidx:0
             context->SetOutputDataType(0, ge::DT_BF16);
@@ -160,6 +171,8 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
             context->SetOutputDataType(INDEX_OUT_4, ge::DT_BF16);
             // dk_rope, outidx:5
             context->SetOutputDataType(INDEX_OUT_5, ge::DT_BF16);
+            // dsink, outidx:6
+            context->SetOutputDataType(INDEX_OUT_6, ge::DT_FLOAT);
         } else {
             OP_LOGE(context, "Context outDtype:%ld is invalid.", outDtype);
             return GRAPH_FAILED;
@@ -180,10 +193,12 @@ ge::graphStatus InferDataType4FlashAttentionScoreGrad(gert::InferDataTypeContext
     context->SetOutputDataType(INDEX_OUT_4, dtype);
     // dk_rope, outidx:5
     context->SetOutputDataType(INDEX_OUT_5, dtype);
+    // dsink, outidx:6
+    context->SetOutputDataType(INDEX_OUT_6, ge::DT_FLOAT);
     return GRAPH_SUCCESS;
 }
 
-IMPL_OP(FlashAttentionScoreGrad)
+IMPL_OP_INFERSHAPE(FlashAttentionScoreGrad)
     .InferShape(InferShape4FlashAttentionScoreGrad)
     .InferDataType(InferDataType4FlashAttentionScoreGrad);
 

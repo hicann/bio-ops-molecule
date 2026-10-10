@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file tiling_base.h
@@ -18,8 +18,10 @@
 #include <sstream>
 #include <exe_graph/runtime/tiling_context.h>
 #include <graph/utils/type_utils.h>
+#include "platform/soc_spec.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "log/log.h"
+#include "platform/soc_spec.h"
 
 #ifdef ASCENDC_OP_TEST
 #define ASCENDC_EXTERN_C extern "C"
@@ -33,7 +35,7 @@ namespace OpTiling {
 
 struct AiCoreParams {
     uint64_t ubSize = 0;
-    uint64_t blockDim = 0;
+    uint64_t numBlocks = 0;
     uint64_t aicNum = 0;
     uint64_t l1Size = 0;
     uint64_t l0aSize = 0;
@@ -66,6 +68,7 @@ struct FlashAttentionScoreGradCompileInfo {
     uint64_t l2CacheSize;
     int64_t coreNum;
     platform_ascendc::SocVersion socVersion;
+    NpuArch npuArch;
 };
 
 struct FACompileInfoCommon {
@@ -84,8 +87,9 @@ struct FACompileInfoCommon {
 
 class TilingBaseClass {
 public:
-    explicit TilingBaseClass(gert::TilingContext* context) : context_(context)
-    {}
+    explicit TilingBaseClass(gert::TilingContext *context) : context_(context)
+    {
+    }
 
     virtual ~TilingBaseClass() = default;
 
@@ -128,7 +132,7 @@ public:
     }
 
     // 更新 context
-    virtual void Reset(gert::TilingContext* context)
+    virtual void Reset(gert::TilingContext *context)
     {
         context_ = context;
     }
@@ -156,7 +160,7 @@ protected:
         if (enable != 1) {
             return;
         }
-        auto buf = (uint32_t*)context_->GetRawTilingData()->GetData();
+        auto buf = (uint32_t *)context_->GetRawTilingData()->GetData();
         auto bufLen = context_->GetRawTilingData()->GetDataSize();
         std::ostringstream oss;
         oss << "Start to dump tiling info. tilingkey:" << context_->GetTilingKey() << ", tiling data size:" << bufLen
@@ -182,7 +186,7 @@ protected:
     }
 
     template <typename T>
-    [[nodiscard]] std::string GetShapeDebugStr(const T& shape) const
+    [[nodiscard]] std::string GetShapeDebugStr(const T &shape) const
     {
         std::ostringstream oss;
         oss << "[";
@@ -196,8 +200,8 @@ protected:
         return oss.str();
     }
 
-    [[nodiscard]] std::string GetTensorDebugStr(
-        const gert::StorageShape* shape, const gert::CompileTimeTensorDesc* tensor)
+    [[nodiscard]] std::string GetTensorDebugStr(const gert::StorageShape *shape,
+                                                const gert::CompileTimeTensorDesc *tensor)
     {
         if (shape == nullptr || tensor == nullptr) {
             return "nil ";
@@ -233,7 +237,7 @@ protected:
     {
         auto rawTilingData = context_->GetRawTilingData();
         auto rawTilingDataSize = rawTilingData->GetDataSize();
-        auto data = reinterpret_cast<const int32_t*>(rawTilingData->GetData());
+        auto data = reinterpret_cast<const int32_t *>(rawTilingData->GetData());
         size_t len = rawTilingDataSize / sizeof(int32_t);
         std::ostringstream oss;
         for (size_t i = 0; i < len; i++) {
@@ -243,9 +247,9 @@ protected:
     }
 
 protected:
-    gert::TilingContext* context_ = nullptr;
+    gert::TilingContext *context_ = nullptr;
     std::unique_ptr<platform_ascendc::PlatformAscendC> ascendcPlatform_{nullptr};
-    uint32_t blockDim_{0};
+    uint32_t numBlocks_{0};
     uint64_t workspaceSize_{0};
     uint64_t tilingKey_{0};
     AiCoreParams aicoreParams_;

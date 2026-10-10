@@ -1,13 +1,13 @@
 #!/bin/sh
-# ----------------------------------------------------------------------------
-# This program is free software, you can redistribute it and/or modify.
+# -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This file is a part of the CANN Open Software.
-# Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 
 # run包安装解析公共脚本
 # 解析filelist.csv文件，完成目录创建，文件复制，权限设置，文件删除等操作。
@@ -945,12 +945,7 @@ do_del_cann_uninstall() {
 
 # 删除ascend_install.info文件
 del_ascend_install_info() {
-    local install_path="$1"
-    local package="$2"
-    local package_dirpath
-
-    get_package_dirpath "package_dirpath" "$package"
-    rm -f "$install_path/$package_dirpath/ascend_install.info"
+    rm -f "$curpath/../ascend_install.info"
 }
 
 # 执行拷贝动作
@@ -1213,7 +1208,7 @@ do_remove() {
         ret="$?" && [ $ret -ne 0 ] && return $ret
 
         if [ "$REMOVE_INSTALL_INFO" = "y" ]; then
-            del_ascend_install_info "$install_path" "$package"
+            del_ascend_install_info
         fi
     fi
 
@@ -1507,7 +1502,7 @@ do_install() {
     local feature_param="$5"
     local docker_root="$6"
     local is_simple="$7"
-    local install_path_real ret 
+    local install_path_real ret
 
     check_param_not_empty "package" "need set package parameter in install!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
@@ -1515,8 +1510,6 @@ do_install() {
     _package_to_log_pkg_name "LOG_PKG_NAME" "${package}"
     check_ret_error "$?" "Set log package name failed in install!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
-
-    expand_version_file
 
     # 获取filelist.csv文件真实路径
     get_realpath "filelist_path" "${filelist_path}"
@@ -1532,6 +1525,8 @@ do_install() {
     else
         install_path_real="${install_path}"
     fi
+
+    expand_version_file "$install_path_real"
 
     if [ "${VERSION}" != "" ] && [ "${VERSION_DIR}" != "" ]; then
         multi_version_install "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
@@ -1564,8 +1559,6 @@ do_uninstall() {
     check_ret_error "$?" "Set log package name failed in uninstall!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    expand_version_file
-
     # 获取filelist.csv文件真实路径
     get_realpath "filelist_path" "${filelist_path}"
     # 获取install_path真实路径
@@ -1580,6 +1573,8 @@ do_uninstall() {
     else
         install_path_real="${install_path}"
     fi
+
+    expand_version_file "$install_path_real"
 
     if [ "${VERSION}" != "" ] && [ "${VERSION_DIR}" != "" ]; then
         multi_version_uninstall "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
@@ -1946,6 +1941,7 @@ IS_RECREATE_SOFTLINK=""
 WITH_DOCKER_ROOT_PREFIX=""
 FEATURE_EXCLUDE_ALL="n"
 REMOVE_INSTALL_INFO="n"  # 卸载时移除ascend_install.info文件
+USE_SHARE_INFO="n"
 CHIP="all"
 FEATURE="all"
 INCREMENT="n"  # 增量安装
@@ -2163,6 +2159,10 @@ while true; do
         ;;
     --remove-install-info)
         REMOVE_INSTALL_INFO="y"
+        shift
+        ;;
+    --use-share-info)
+        USE_SHARE_INFO="y"
         shift
         ;;
     --increment)

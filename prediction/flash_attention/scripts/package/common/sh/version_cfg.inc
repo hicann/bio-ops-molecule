@@ -1,13 +1,13 @@
 #!/bin/sh
-# ----------------------------------------------------------------------------
-# This program is free software, you can redistribute it and/or modify.
+# -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This file is a part of the CANN Open Software.
-# Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 
 # 版本状态配置文件处理
 # 版本状态配置文件格式为
@@ -194,9 +194,9 @@ add_cfg_version_comment() {
 
 # 处理移除子包版本配置行
 __process_unset_package_line() {
-    local line="$1" 
-    local package="$2" 
-    local target_type="$3" 
+    local line="$1"
+    local package="$2"
+    local target_type="$3"
     local filepath_new="$4"
     local cfg_items package_name attr_type
 
@@ -313,12 +313,12 @@ get_package_version_version_cfg() {
 
 # 处理单个配置文件
 __process_cfg_file() {
-    local filepath="$1" 
-    local package="$2" 
-    local running_version="$3" 
+    local filepath="$1"
+    local package="$2"
+    local running_version="$3"
     local filepath_new="$4"
     local cfg_items package_name attr_type line
-    local setted="false"
+    local is_set="false"
 
     touch "${filepath}"
     while read line; do
@@ -329,23 +329,23 @@ __process_cfg_file() {
 
         if [ "${attr_type}" = "running" ]; then
             if [ "${package_name}" = "${package}" ]; then
-                if [ "${setted}" = "false" ]; then
+                if [ "${is_set}" = "false" ]; then
                     echo "${running_version}" >> "${filepath_new}"
-                    setted="true"
+                    is_set="true"
                 fi
             else
                 echo "${line}" >> "${filepath_new}"
             fi
         elif [ "${attr_type}" = "upgrade" ]; then
-            if [ "${setted}" = "false" ]; then
+            if [ "${is_set}" = "false" ]; then
                 echo "${running_version}" >> "${filepath_new}"
-                setted="true"
+                is_set="true"
             fi
             echo "${line}" >> "${filepath_new}"
         elif [ "${attr_type}" = "installed" ]; then
-            if [ "${setted}" = "false" ]; then
+            if [ "${is_set}" = "false" ]; then
                 echo "${running_version}" >> "${filepath_new}"
-                setted="true"
+                is_set="true"
             fi
             echo "${line}" >> "${filepath_new}"
         else
@@ -353,9 +353,9 @@ __process_cfg_file() {
         fi
     done < "${filepath}"
 
-    if [ "${setted}" = "false" ]; then
+    if [ "${is_set}" = "false" ]; then
         echo "${running_version}" >> "${filepath_new}"
-        setted="true"
+        is_set="true"
     fi
 }
 
@@ -366,7 +366,7 @@ set_running_package_version() {
     local version="$3"
     local version_dir="$4"
     local filepath filepath_new line cfg_items package_name attr_type running_version
-    local setted="false" cleanup="" ret mod
+    local is_set="false" cleanup="" ret mod
 
     get_version_cfg_path "filepath" "${dirpath}"
     get_version_cfg_new_path "filepath_new" "${dirpath}"
@@ -396,7 +396,7 @@ set_running_package_version() {
     fi
 
     __process_cfg_file "${filepath}" "${package}" "${running_version}" "${filepath_new}"
-    
+
     add_cfg_version_comment "${filepath_new}"
     mv -f "${filepath_new}" "${filepath}"
     if [ $? -ne 0 ]; then
@@ -430,11 +430,11 @@ get_running_package_version() {
 
 # 处理升级版本文件操作和清理
 __finalize_upgrade_file() {
-    local filepath="$1" filepath_new="$2" setted="$3" upgrade_version="$4" cleanup="$5"
+    local filepath="$1" filepath_new="$2" is_set="$3" upgrade_version="$4" cleanup="$5"
 
-    if [ "${setted}" = "false" ]; then
+    if [ "${is_set}" = "false" ]; then
         echo "${upgrade_version}" >> "${filepath_new}"
-        setted="true"
+        is_set="true"
     fi
 
     add_cfg_version_comment "${filepath_new}"
@@ -456,7 +456,7 @@ __process_set_upgrade_line() {
     local package="$2"
     local upgrade_version="$3"
     local filepath_new="$4"
-    local -n setted_ref="$5"
+    local -n is_set_ref="$5"
     local cfg_items package_name attr_type
 
     parse_cfg_line "cfg_items" "${line}"
@@ -466,17 +466,17 @@ __process_set_upgrade_line() {
 
     if [ "${attr_type}" = "upgrade" ]; then
         if [ "${package_name}" = "${package}" ]; then
-            if [ "${setted_ref}" = "false" ]; then
+            if [ "${is_set_ref}" = "false" ]; then
                 echo "${upgrade_version}" >> "${filepath_new}"
-                setted_ref="true"
+                is_set_ref="true"
             fi
         else
             echo "${line}" >> "${filepath_new}"
         fi
     elif [ "${attr_type}" = "installed" ]; then
-        if [ "${setted_ref}" = "false" ]; then
+        if [ "${is_set_ref}" = "false" ]; then
             echo "${upgrade_version}" >> "${filepath_new}"
-            setted_ref="true"
+            is_set_ref="true"
         fi
         echo "${line}" >> "${filepath_new}"
     else
@@ -491,7 +491,7 @@ set_upgrade_package_version() {
     local version="$3"
     local version_dir="$4"
     local filepath filepath_new line cfg_items package_name attr_type upgrade_version
-    local setted="false" cleanup="" ret mod
+    local is_set="false" cleanup="" ret mod
 
     get_version_cfg_path "filepath" "${dirpath}"
     get_version_cfg_new_path "filepath_new" "${dirpath}"
@@ -519,10 +519,10 @@ set_upgrade_package_version() {
 
     touch "${filepath}"
     while read line; do
-        __process_set_upgrade_line "${line}" "${package}" "${upgrade_version}" "${filepath_new}" "setted"
+        __process_set_upgrade_line "${line}" "${package}" "${upgrade_version}" "${filepath_new}" "is_set"
     done < "${filepath}"
 
-    __finalize_upgrade_file "${filepath}" "${filepath_new}" "${setted}" "${upgrade_version}" "${cleanup}"
+    __finalize_upgrade_file "${filepath}" "${filepath_new}" "${is_set}" "${upgrade_version}" "${cleanup}"
     ret="$?" && [ $ret -ne 0 ] && return $ret
 
     return 0
@@ -598,7 +598,7 @@ add_installed_package_version() {
     local version="$3"
     local version_dir="$4"
     local filepath filepath_new line cfg_items package_name attr_type value versions matched version_str
-    local setted="false"
+    local is_set="false"
 
     get_version_cfg_path "filepath" "${dirpath}"
     get_version_cfg_new_path "filepath_new" "${dirpath}"
@@ -631,15 +631,15 @@ add_installed_package_version() {
             else
                 echo "${line}${version_str}" >> "${filepath_new}"
             fi
-            setted="true"
+            is_set="true"
         else
             echo "${line}" >> "${filepath_new}"
         fi
     done < "${filepath}"
 
-    if [ "${setted}" = "false" ]; then
+    if [ "${is_set}" = "false" ]; then
         echo "${package}_installed_version=${version_str}" >> "${filepath_new}"
-        setted="true"
+        is_set="true"
     fi
 
     add_cfg_version_comment "${filepath_new}"

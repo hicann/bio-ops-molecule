@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file fia_tiling_info.h
@@ -154,6 +154,13 @@ enum class TilingKeyLayout : uint32_t {
     NTD = 5
 };
 
+enum class FiaTemplateId : uint32_t {
+    EMPTY_TENSOR = 0,
+    HIGH_PERFORMANCE_GQA = 3,
+    GENERAL_GQA = 4,
+    HIGH_PERFORMANCE_MLA = 5
+};
+
 std::string LayoutToSerialString(FiaLayout layout);
 std::string AxisToSerialString(FiaAxis axis);
 std::string QuantModeToSerialString(FiaQuantMode fiaQuantMode);
@@ -242,6 +249,14 @@ public:
     float scaleValue = 0;
     int32_t innerPrecise = 0;
     uint32_t l2CacheOffFlag = 0;
+    uint64_t l2CacheSize = 0;
+    std::vector<gert::StorageShape *> kCache = {};
+    std::vector<gert::StorageShape *> vCache = {};
+
+    // empty Tensor
+    bool emptyTensorFlag = false;
+    uint64_t totalOutputSize = 0;
+    uint64_t totalLseSize = 0;
 
     // PageAttention
     bool pageAttentionFlag = false;
@@ -260,9 +275,8 @@ public:
 
     // SysTem Prefix
     bool sysPrefixFlag = false;
-    uint32_t actualLenDimsPrefix = 0;
-    uint32_t sMaxPrefix = 0;
-    uint32_t maxActualPrefixLen = 0;
+    uint32_t systemPrefixMaxLen = 0;
+    uint32_t systemPrefixLen = 0;
 
     // Q actual_seq_lens
     uint32_t actualLenQDims = 0;
@@ -274,17 +288,19 @@ public:
     bool isSameSeqAllKVTensor = true;
     bool isSameActualseq = true;
     uint32_t actualLenDims = 0;
-    std::vector<int64_t> kvListSeqLens {};
+    std::vector<int64_t> kvListSeqLens{};
     bool isAccumKVSeq = false;
 
     // PSE
     bool pseShiftFlag = false;
-    uint32_t pseShiftBatch = 0U;
+    bool pseShiftByBatch = false;
     uint32_t pseShiftS1 = 0U;
+    uint32_t pseShiftS2 = 0U;
 
     // Mask
     bool attenMaskFlag = false;
-    uint32_t attenMaskSize = 0;
+    bool isExistRowInvalid = false;
+    uint32_t attenMaskBatchStride = 0;
     uint32_t attenMaskStride = 0;
     int32_t sparseMode = 0;
     int64_t preToken = 0;
@@ -293,6 +309,7 @@ public:
     // PostQuant
     bool isOutQuantPerChnOut = false;
     bool isOutQuantTypeBf16 = false;
+    bool isOutQuantEnable = false;
 
     // Others Flag
     bool batchContinuousFlag = true;
@@ -310,6 +327,8 @@ public:
     ge::DataType inputQType = ge::DT_FLOAT16;
     ge::DataType inputKvType = ge::DT_FLOAT16;
     ge::DataType outputType = ge::DT_FLOAT16;
+    ge::DataType inputQRopeType = ge::DT_FLOAT16;
+    ge::DataType inputKRopeType = ge::DT_FLOAT16;
 
     // Layout
     TilingKeyLayout inputKvLayout = TilingKeyLayout::BSH_BSND;
@@ -324,13 +343,6 @@ public:
     FiaLayout qLayout = FiaLayout::BSND;
     FiaLayout outLayout = FiaLayout::BSND;
     FiaLayout kvLayout = FiaLayout::BSND;
-
-    ge::DataType inputQRopeType = ge::DT_FLOAT16;
-    ge::DataType inputKRopeType = ge::DT_FLOAT16;
-
-    uint64_t l2CacheSize = 0;
-    std::vector<gert::StorageShape *> kCache = {};
-    std::vector<gert::StorageShape *> vCache = {};
 };
-} // optiling
+} // namespace optiling
 #endif // FIA_TILING_INFO_H

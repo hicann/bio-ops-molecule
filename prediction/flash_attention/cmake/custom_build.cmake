@@ -1,20 +1,21 @@
-# This program is free software, you can redistribute it and/or modify.
+# -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This file is a part of the CANN Open Software.
-# Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ======================================================================================================================
+# -----------------------------------------------------------------------------------------------------------
 
 if (BUILD_OPEN_PROJECT)
-    set(CMAKE_MODULE_PATH 
-        ${CMAKE_MODULE_PATH} 
+    set(CMAKE_MODULE_PATH
+        ${CMAKE_MODULE_PATH}
         ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
     )
 
-    set(CMAKE_PREFIX_PATH 
-        ${CMAKE_PREFIX_PATH} 
+    set(CMAKE_PREFIX_PATH
+        ${CMAKE_PREFIX_PATH}
         ${ASCEND_CANN_PACKAGE_PATH}
     )
 
@@ -27,10 +28,12 @@ if (BUILD_OPEN_PROJECT)
 
     find_package(alog MODULE)
 
+    find_package(unified_dlog MODULE)
+
     if(NOT ${alog_FOUND})
         add_definitions(-DALOG_NOT_FOUND)
     endif()
-    
+
     add_library(op_host_aclnn SHARED EXCLUDE_FROM_ALL)
     target_link_libraries(op_host_aclnn PRIVATE
             ${_op_host_aclnn_link}
@@ -57,9 +60,9 @@ if (BUILD_OPEN_PROJECT)
 
     # op api
     add_library(cust_opapi SHARED)
-    # When compiling a specified operator, there is an operator without aclnn src.	
-    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cust_opapi_stub.cpp	
-            COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/cust_opapi_stub.cpp	
+    # When compiling a specified operator, there is an operator without aclnn src.
+    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cust_opapi_stub.cpp
+            COMMAND touch ${CMAKE_CURRENT_BINARY_DIR}/cust_opapi_stub.cpp
     )
     target_sources(cust_opapi PRIVATE
             ${CMAKE_CURRENT_BINARY_DIR}/cust_opapi_stub.cpp
@@ -166,10 +169,13 @@ if (BUILD_OPEN_PROJECT)
             platform
             register
             error_manager
+            ascendalog
+            unified_dlog
             -Wl,--as-needed
             -Wl,--whole-archive
             tiling_api
             -Wl,--no-whole-archive
+            acl_rt
             c_sec
     )
     set_target_properties(cust_opmaster PROPERTIES OUTPUT_NAME
@@ -237,17 +243,15 @@ if (BUILD_OPEN_PROJECT)
         foreach (OP_UT_LIST ${OP_UT_DIR_LIST})
             # 仅通过op_add_subdirectory添加的算子目录，需要在这里add tests
             if(OP_UT_LIST IN_LIST OP_DIR_LIST)
-                add_subdirectory(${OP_UT_LIST}/tests)
+                if (EXISTS "${OP_UT_LIST}/tests/CMakeLists.txt")
+                    add_subdirectory(${OP_UT_LIST}/tests)
+                endif()
             endif()
         endforeach ()
 
         if (TESTS_UT_OPS_TEST)
             add_subdirectory(tests/ut/framework_special)
             add_definitions(-Wno-builtin-macro-redefined)
-        endif()
-
-        if (UT_TEST_ALL OR OP_HOST_UT OR OP_API_UT OR OP_KERNEL_UT OR OP_GRAPH_UT)
-            add_subdirectory(tests/ut/framework_normal)
         endif()
     endif ()
    if (TESTS_EXAMPLE_OPS_TEST)
@@ -262,27 +266,50 @@ foreach (OP_DIR ${OP_DIR_LIST})
         if(EXISTS "${OP_DIR}/op_graph/CMakeLists.txt")
             add_subdirectory(${OP_DIR}/op_graph)
         endif()
+        if(EXISTS "${OP_DIR}/op_kernel_aicpu/CMakeLists.txt")
+            add_subdirectory(${OP_DIR}/op_kernel_aicpu)
+        endif()
     else()
         add_subdirectory(${OP_DIR})
     endif()
 endforeach ()
 
-add_subdirectory(attention)
-if("${ASCEND_OP_NAME}" STREQUAL "add_example")
-    add_subdirectory(examples)
-    list(APPEND OP_DIR_LIST ${CMAKE_CURRENT_SOURCE_DIR}/examples/${ASCEND_OP_NAME})
+if(ENABLE_EXPERIMENTAL)
+    # genop新增experimental算子分类
+    # add_subdirectory(${op_class})
+    add_subdirectory(experimental/attention)
+else()
+    # genop新增非experimental算子分类
+    # add_subdirectory(${op_class})
+    add_subdirectory(attention)
 endif()
 
-if("${ASCEND_OP_NAME}" STREQUAL "all_gather_add")
-    add_subdirectory(examples/mc2)
-    list(APPEND OP_DIR_LIST ${CMAKE_CURRENT_SOURCE_DIR}/examples/mc2/${ASCEND_OP_NAME})
+if (UT_TEST_ALL OR OP_HOST_UT OR OP_API_UT OR OP_KERNEL_UT OR OP_GRAPH_UT)
+        add_subdirectory(tests/ut/framework_normal)
 endif()
+
+# 编译examples目录下算子
+foreach(EXAMPLES_OP_NAME ${ASCEND_OP_NAME})
+    set(EXAMPLES_DIR "${OPS_TRANSFORMER_DIR}/examples/${EXAMPLES_OP_NAME}")
+    set(EXAMPLES_MC2_DIR "${OPS_TRANSFORMER_DIR}/examples/mc2/${EXAMPLES_OP_NAME}")
+    if(IS_DIRECTORY ${EXAMPLES_DIR})
+        add_subdirectory(examples/${EXAMPLES_OP_NAME})
+        list(APPEND OP_DIR_LIST ${CMAKE_CURRENT_SOURCE_DIR}/examples/${EXAMPLES_OP_NAME})
+    elseif(IS_DIRECTORY ${EXAMPLES_MC2_DIR})
+        add_subdirectory(examples/mc2/${EXAMPLES_OP_NAME})
+        list(APPEND OP_DIR_LIST ${CMAKE_CURRENT_SOURCE_DIR}/examples/mc2/${EXAMPLES_OP_NAME})
+    endif()
+endforeach()
 
 list(APPEND OP_LIST ${COMPILED_OPS})
 list(APPEND OP_DIR_LIST ${COMPILED_OP_DIRS})
 
 if(ENABLE_TEST)
     foreach (OP_DIR ${OP_DIR_LIST})
+        if (NOT EXISTS "${OP_DIR}/tests/CMakeLists.txt")
+            continue()
+        endif()
+
         file(READ "${OP_DIR}/tests/CMakeLists.txt" CML_CONTENT)
         if (CML_CONTENT MATCHES "OpsTest_Level2_AddOp")
             set(UTEST_FRAMEWORK_OLD TRUE CACHE BOOL "UTEST_FRAMEWORK_OLD" FORCE)
@@ -306,12 +333,13 @@ op_add_depend_directory(
         OP_LIST ${OP_LIST}
         OP_DIR_LIST OP_DEPEND_DIR_LIST
 )
-
 # 仅针对被依赖的算子重新add_subdirectory
 foreach (OP_DEPEND_DIR ${OP_DEPEND_DIR_LIST})
     get_filename_component(SUB_DIR ${OP_DEPEND_DIR} NAME)
     if ("${ASCEND_OP_NAME}" STREQUAL "all" OR "${ASCEND_OP_NAME}" STREQUAL "ALL")
-        break()
+        if ( "${OP_DEPEND_DIR}" MATCHES ".*attention.*")
+            continue()
+        endif()
     endif()
     if (NOT ${SUB_DIR} IN_LIST ASCEND_OP_NAME)
         list(APPEND ASCEND_OP_NAME ${SUB_DIR})
@@ -321,6 +349,9 @@ foreach (OP_DEPEND_DIR ${OP_DEPEND_DIR_LIST})
             add_subdirectory(${OP_DEPEND_DIR})
         endif()
     endif ()
+    if ( "${OP_DEPEND_DIR}" MATCHES ".*moe_inplace_index_add_with_sorted.*")
+       list(APPEND OP_DIR_LIST ${OPS_TRANSFORMER_DIR}/moe/3rd/moe_inplace_index_add_with_sorted)
+    endif()
 endforeach ()
 
 # ------------------------------------------------ aclnn ------------------------------------------------
@@ -342,7 +373,46 @@ set(generate_exclude_proto_srcs)
 set(generate_proto_srcs)
 set(generate_proto_headers)
 
+function(add_parent_path_aclnn input_list output_list)
+    set(path_list "")
+    foreach(item ${input_list})
+        list(APPEND path_list "${base_aclnn_binary_dir}/${item}")
+    endforeach()
+    set(${output_list} "${path_list}" PARENT_SCOPE)
+endfunction()
+
+function(add_parent_path_aclnninner input_list output_list)
+    set(path_list "")
+    foreach(item ${input_list})
+        list(APPEND path_list "${base_aclnn_binary_dir}/inner/${item}")
+    endforeach()
+    set(${output_list} "${path_list}" PARENT_SCOPE)
+endfunction()
+
+function(filter_op_files op_name src_list aclnntype filtered_list)
+    if (${aclnntype} STREQUAL "aclnn")
+        foreach(file_path IN LISTS ${src_list})
+            string(REGEX MATCH "aclnn_${op_name}.*\\.cpp$" match_result1 "${file_path}")
+            string(REGEX MATCH "aclnn_${op_name}_v[0-9]+.*\\.cpp$" match_result2 "${file_path}")
+            if (match_result1 OR match_result2)
+                list(APPEND filtered_list "${file_path}")
+            endif()
+        endforeach()
+    else()
+        foreach(file_path IN LISTS ${src_list})
+            string(REGEX MATCH "aclnnInner_${op_name}.*\\.cpp$" match_result1 "${file_path}")
+            string(REGEX MATCH "aclnnInner_${op_name}_v[0-9]+.*\\.cpp$" match_result2 "${file_path}")
+            if (match_result1 OR match_result2)
+                list(APPEND filtered_list "${file_path}")
+            endif()
+        endforeach()
+    endif()
+    set(${filtered_list} PARENT_SCOPE)
+endfunction()
+
 if (base_aclnn_srcs)
+    add_parent_path_aclnn("${ACLNN_EXTRA_HEADERS}" PARENT_ACLNN_EXTRA_HEADERS)
+    list(APPEND generate_aclnn_headers ${PARENT_ACLNN_EXTRA_HEADERS})
     foreach (_src ${base_aclnn_srcs})
         string(REGEX MATCH "^${CMAKE_CURRENT_SOURCE_DIR}" is_match "${_src}")
         if (is_match)
@@ -351,6 +421,14 @@ if (base_aclnn_srcs)
             string(REGEX REPLACE "_def$" "" _op_name ${name_without_ext})
             list(APPEND generate_aclnn_srcs ${base_aclnn_binary_dir}/aclnn_${_op_name}.cpp)
             list(APPEND generate_aclnn_headers ${base_aclnn_binary_dir}/aclnn_${_op_name}.h)
+
+            set(filtered_list)
+            filter_op_files(${_op_name} ACLNN_EXTRA_SRCS "aclnn" filtered_list)
+            if (filtered_list)
+                add_parent_path_aclnn("${filtered_list}" PARENT_ACLNN_EXTRA_SRCS)
+                list(APPEND generate_aclnn_srcs ${PARENT_ACLNN_EXTRA_SRCS})
+            endif()
+
             list(APPEND generate_proto_srcs    ${generate_proto_dir}/${_op_name}_proto.cpp)
             list(APPEND generate_proto_headers ${generate_proto_dir}/${_op_name}_proto.h)
         endif ()
@@ -372,6 +450,14 @@ if (base_aclnn_inner_srcs)
             get_filename_component(name_without_ext ${_src} NAME_WE)
             string(REGEX REPLACE "_def$" "" _op_name ${name_without_ext})
             list(APPEND generate_aclnn_inner_srcs ${base_aclnn_binary_dir}/inner/aclnnInner_${_op_name}.cpp)
+
+            set(filtered_list)
+            filter_op_files(${_op_name} ACLNNINNER_EXTRA_SRCS "aclnnInner" filtered_list)
+            if (filtered_list)
+                add_parent_path_aclnninner("${filtered_list}" PARENT_ACLNNINNER_EXTRA_SRCS)
+                list(APPEND generate_aclnn_inner_srcs ${PARENT_ACLNNINNER_EXTRA_SRCS})
+            endif()
+
             list(APPEND generate_proto_srcs    ${generate_proto_dir}/inner/${_op_name}_proto.cpp)
             list(APPEND generate_proto_headers ${generate_proto_dir}/inner/${_op_name}_proto.h)
         endif ()
@@ -424,13 +510,110 @@ if (BUILD_OPEN_PROJECT)
     add_library(ops_aclnn STATIC
             ${ops_aclnn_src}
     )
+    target_include_directories(ops_aclnn PRIVATE
+            ${PROJECT_SOURCE_DIR}/common/include/common
+            ${PROJECT_SOURCE_DIR}/common/include/static
+    )
     target_compile_options(ops_aclnn PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++1z>
     )
     target_link_libraries(ops_aclnn PRIVATE
             $<BUILD_INTERFACE:intf_pub>
     )
-    add_dependencies(ops_aclnn opbuild_gen_default opbuild_gen_inner)
+    if (ENABLE_STATIC)
+        add_custom_target(opbuild_gen_aclnn_static
+                COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/util/modify_gen_aclnn.py ${CMAKE_BINARY_DIR}
+                DEPENDS opbuild_gen_default opbuild_gen_inner opbuild_gen_exc
+        )
+        add_dependencies(ops_aclnn opbuild_gen_default opbuild_gen_inner opbuild_gen_aclnn_static)
+    else()
+        add_dependencies(ops_aclnn opbuild_gen_default opbuild_gen_inner)
+    endif()
+
+    if(NOT ENABLE_BUILT_IN)
+        # op dir to be updated
+        set(FILTER_OP_DIR
+            "mc2"
+        )
+        set(update_proto_srcs)
+
+        foreach(OP_DIR ${OP_DIR_LIST})
+            # filter op dir to be updated
+            set(need_update_proto FALSE)
+            foreach(filter_op_frag ${FILTER_OP_DIR})
+                if(${OP_DIR} MATCHES ".*${filter_op_frag}.*")
+                    set(need_update_proto TRUE)
+                    break()
+                endif()
+            endforeach()
+            if(NOT need_update_proto)
+                message(STATUS "Skip proto update: ${OP_DIR}")
+                continue()
+            endif()
+
+            # copy updated proto cpps to autogen
+            file(GLOB OP_PROTO_HEADER ${OP_DIR}/op_graph/*_proto.h)
+            if(OP_PROTO_HEADER)
+                list(GET OP_PROTO_HEADER 0 proto_header)
+                message(STATUS "Update proto header path: ${proto_header}")
+                set(TARGET_PROTO_DIR ${generate_proto_dir}/updateproto/)
+                file(MAKE_DIRECTORY ${TARGET_PROTO_DIR})
+
+                get_filename_component(proto_header_filename ${proto_header} NAME)
+                string(REPLACE ".h" ".cpp" proto_cpp_filename ${proto_header_filename})
+                set(proto_cpp ${TARGET_PROTO_DIR}${proto_cpp_filename})
+                set_source_files_properties(${proto_cpp}
+                    PROPERTIES GENERATED TRUE
+                )
+
+                add_custom_command(
+                    OUTPUT ${proto_cpp}
+                    COMMAND ${CMAKE_COMMAND} -E copy ${proto_header} ${proto_cpp}
+                    DEPENDS ${proto_header}
+                    COMMENT "Copying update proto ${proto_header} to ${proto_cpp}"
+                )
+
+                # append updated proto cpps to list
+                list(APPEND update_proto_srcs ${proto_cpp})
+            endif()
+        endforeach()
+
+        # filter same src filename, remove those in generate_proto_srcs, then replace them with updated ones
+        set(generate_proto_srcs_filtered)
+        foreach(generate_proto_file ${generate_proto_srcs})
+            get_filename_component(origin_filename ${generate_proto_file} NAME)
+            set(need_replace FALSE)
+
+            foreach(update_proto_file ${update_proto_srcs})
+                get_filename_component(update_filename ${update_proto_file} NAME)
+                if("${origin_filename}" STREQUAL "${update_filename}")
+                    set(need_replace TRUE)
+                    break()
+                endif()
+            endforeach()
+            # use previous one when no same filename found
+            if(NOT need_replace)
+                list(APPEND generate_proto_srcs_filtered ${generate_proto_file})
+            endif()
+        endforeach()
+
+        # append updated srcs
+        list(APPEND generate_proto_srcs_filtered ${update_proto_srcs})
+        add_custom_target(
+            update_proto_target
+            DEPENDS ${update_proto_srcs}
+            COMMENT "Building update proto files"
+        )
+        add_custom_target(
+            generate_proto_filtered_target
+            DEPENDS ${generate_proto_srcs_filtered}
+            COMMENT "Filtering proto srcs from update files"
+        )
+        add_dependencies(generate_proto_filtered_target update_proto_target ops_transformer_proto_headers)
+        add_dependencies(cust_proto generate_proto_filtered_target)
+
+        set(generate_proto_srcs ${generate_proto_srcs_filtered})
+    endif()
 
     set_source_files_properties(${generate_proto_srcs}
             PROPERTIES GENERATED TRUE
@@ -439,7 +622,7 @@ if (BUILD_OPEN_PROJECT)
             ${generate_proto_srcs}
     )
     add_dependencies(cust_proto ops_transformer_proto_headers)
-    
+
     if (NOT ENABLE_BUILT_IN)
         install(FILES ${generate_proto_headers}
                 DESTINATION packages/vendors/${VENDOR_NAME}_transformer/op_proto/inc OPTIONAL
@@ -503,11 +686,11 @@ else()
             SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endif ()
-target_sources(cust_opapi PRIVATE 
+target_sources(cust_opapi PRIVATE
     $<$<TARGET_EXISTS:${OPHOST_NAME}_opapi_obj>:$<TARGET_OBJECTS:${OPHOST_NAME}_opapi_obj>>)
 target_link_libraries(
     cust_opapi
-    PRIVATE $<$<BOOL:${BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG}>:$<BUILD_INTERFACE:opapi>>
+    PRIVATE $<$<BOOL:${BUILD_WITH_INSTALLED_DEPENDENCY_CANN_PKG}>:$<BUILD_INTERFACE:opapi_math>>
     $<$<TARGET_EXISTS:opsbase>:opsbase>
 )
 
@@ -521,7 +704,7 @@ target_link_libraries(
 )
 
 target_link_libraries(
-    cust_proto 
+    cust_proto
     PUBLIC ${OPHOST_NAME}_infer_obj
     PRIVATE $<$<TARGET_EXISTS:opsbase>:opsbase>
 )
@@ -574,12 +757,14 @@ endif ()
 
 # ------------------------------------------------ opbuild ------------------------------------------------
 if (BUILD_OPEN_PROJECT)
+    string(REPLACE ";" "\;" OPS_PRODUCT_NAME "${ASCEND_COMPUTE_UNIT}")
     if (generate_aclnn_srcs)
         add_custom_command(OUTPUT ${generate_aclnn_srcs} ${generate_aclnn_headers}
                 COMMAND mkdir -p ${base_aclnn_binary_dir}
                 COMMAND OPS_PROTO_SEPARATE=1
                 OPS_ACLNN_GEN=1
                 OPS_PROJECT_NAME=aclnn
+                OPS_PRODUCT_NAME=\"${OPS_PRODUCT_NAME}\"
                 ${OP_BUILD_TOOL}
                 $<TARGET_FILE:op_host_aclnn>
                 ${base_aclnn_binary_dir}
@@ -596,6 +781,7 @@ if (BUILD_OPEN_PROJECT)
                 COMMAND OPS_PROTO_SEPARATE=1
                 OPS_ACLNN_GEN=1
                 OPS_PROJECT_NAME=aclnnInner
+                OPS_PRODUCT_NAME=\"${OPS_PRODUCT_NAME}\"
                 ${OP_BUILD_TOOL}
                 $<TARGET_FILE:op_host_aclnnInner>
                 ${base_aclnn_binary_dir}/inner
@@ -612,6 +798,7 @@ if (BUILD_OPEN_PROJECT)
                 COMMAND OPS_PROTO_SEPARATE=1
                 OPS_ACLNN_GEN=0
                 OPS_PROJECT_NAME=aclnnExc
+                OPS_PRODUCT_NAME=\"${OPS_PRODUCT_NAME}\"
                 ${OP_BUILD_TOOL}
                 $<TARGET_FILE:op_host_aclnnExc>
                 ${base_aclnn_binary_dir}/exc
@@ -642,68 +829,58 @@ foreach (_op_name ${OP_LIST})
             DESTINATION ${IMPL_DYNAMIC_INSTALL_DIR}
             OPTIONAL
     )
+    install(FILES ${ASCEND_IMPL_OUT_DIR}/dynamic/${_op_name}_apt.py
+        DESTINATION ${IMPL_DYNAMIC_INSTALL_DIR}
+        OPTIONAL
+    )
 endforeach ()
 
 install(DIRECTORY ${OPS_ADV_UTILS_KERNEL_INC}/
         DESTINATION ${IMPL_INSTALL_DIR}/ascendc/common
 )
 
+install(DIRECTORY ${OPS_ADV_DIR}/gmm/common/cgmct
+        DESTINATION ${IMPL_INSTALL_DIR}/ascendc/common
+)
+# [FA-standalone] mc2 已剥离：install 规则加 EXISTS 守卫，目录不存在时跳过
+if (EXISTS ${OPS_ADV_DIR}/mc2)
+    install(DIRECTORY ${OPS_ADV_DIR}/mc2/common/inc/kernel
+            DESTINATION ${IMPL_INSTALL_DIR}/ascendc/common/inc
+    )
+
+    install(DIRECTORY ${OPS_ADV_DIR}/mc2/3rd/
+            DESTINATION ${IMPL_INSTALL_DIR}/ascendc/3rd
+    )
+endif ()
+
 foreach (op_dir ${OP_DIR_LIST})
     get_filename_component(_op_name "${op_dir}" NAME)
-
-    if (EXISTS "${op_dir}/op_kernel")
-        file(GLOB KERNEL_FILES
-            ${op_dir}/op_kernel/*.cpp
-            ${op_dir}/op_kernel/*.h
-            ${op_dir}/op_kernel/arch32/*.cpp
-            ${op_dir}/op_kernel/arch32/*.h
-        )
-        if (EXISTS "${op_dir}/op_kernel/arch35")
-            install(DIRECTORY ${op_dir}/op_kernel/arch35
-                DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
-                OPTIONAL
-            )
-        endif()
-    else()
-        file(GLOB KERNEL_FILES
-            ${op_dir}/*.cpp
-            ${op_dir}/*.h
+    set(CURRENT_KERNEL_DIR "${op_dir}/op_kernel")
+    file(GLOB KERNEL_SUB_DIRS RELATIVE "${CURRENT_KERNEL_DIR}" "${CURRENT_KERNEL_DIR}/*")
+    filter_copy_files(SELECTED_FILES SELECTED_DIRS)
+    install(FILES ${SELECTED_FILES}
+        DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
+        OPTIONAL
     )
-    endif()
-
-    install(FILES ${KERNEL_FILES}
+    install(DIRECTORY ${SELECTED_DIRS}
         DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
         OPTIONAL
     )
 
     foreach (op_depend_dir ${${_op_name}_depends})
+        set(CURRENT_KERNEL_DIR "${OPS_TRANSFORMER_DIR}/${op_depend_dir}/op_kernel")
+        file(GLOB KERNEL_SUB_DIRS RELATIVE "${CURRENT_KERNEL_DIR}" "${CURRENT_KERNEL_DIR}/*")
         get_filename_component(_op_depened_name "${op_depend_dir}" NAME)
-        if (EXISTS "${OPS_TRANSFORMER_DIR}/${op_depend_dir}/op_kernel")
-                file(GLOB DEPEND_KERNEL_FILES
-                ${OPS_TRANSFORMER_DIR}/${op_depend_dir}/op_kernel/*.cpp
-                ${OPS_TRANSFORMER_DIR}/${op_depend_dir}/op_kernel/*.h
-        )
-        else()
-                file(GLOB DEPEND_KERNEL_FILES
-                ${OPS_TRANSFORMER_DIR}/${op_depend_dir}/*.cpp
-                ${OPS_TRANSFORMER_DIR}/${op_depend_dir}/*.h
-        )
-        endif()
-        install(FILES ${DEPEND_KERNEL_FILES}
+        filter_copy_files(SELECTED_DEPEND_FILES SELECTED_DEPEND_DIRS)
+        install(FILES ${SELECTED_DEPEND_FILES}
                 DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_depened_name}
                 OPTIONAL
-        )  
+        )
+        install(DIRECTORY ${SELECTED_DEPEND_DIRS}
+                DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_depened_name}
+                OPTIONAL
+        )
     endforeach ()
-    
-    install(DIRECTORY ${op_dir}/regbase/opkernel
-        DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}/regbase
-        OPTIONAL
-    )
-
-    install(DIRECTORY ${op_dir}/910_95
-            DESTINATION ${IMPL_INSTALL_DIR}/ascendc/${_op_name}
-            OPTIONAL
-    )
 endforeach ()
 
 # ------------------------------------------------ generate compile cmd ------------------------------------------------
@@ -748,9 +925,14 @@ if (NOT ENABLE_BUILT_IN AND BUILD_OPEN_PROJECT)
     )
 
     # modify VENDOR_NAME in install.sh and upgrade.sh
+    if (EXISTS ${ASCEND_PROJECT_DIR}/fwk_modules/scripts)
+        set(ASCEND_PROJECT_DIR_SCRIPTS_PATH ${ASCEND_PROJECT_DIR}/fwk_modules/scripts)
+    else()
+        set(ASCEND_PROJECT_DIR_SCRIPTS_PATH ${CMAKE_SOURCE_DIR}/cmake/scripts/custom)
+    endif()
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/scripts/install.sh ${CMAKE_CURRENT_BINARY_DIR}/scripts/upgrade.sh
             COMMAND mkdir -p ${CMAKE_CURRENT_BINARY_DIR}/scripts
-            COMMAND cp -r ${ASCEND_PROJECT_DIR}/scripts/* ${CMAKE_CURRENT_BINARY_DIR}/scripts/
+            COMMAND cp -r ${ASCEND_PROJECT_DIR_SCRIPTS_PATH}/* ${CMAKE_CURRENT_BINARY_DIR}/scripts/
             COMMAND chmod +w ${CMAKE_CURRENT_BINARY_DIR}/scripts/*
             COMMAND sed -i "s/vendor_name=customize/vendor_name=${VENDOR_NAME}_transformer/g" ${CMAKE_CURRENT_BINARY_DIR}/scripts/*
     )
@@ -795,7 +977,12 @@ if (NOT ENABLE_BUILT_IN AND BUILD_OPEN_PROJECT)
     set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
     set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
     if (ENABLE_BUILD_PKG)
-      set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_CMAKE_DIR}/makeself.cmake)
+      if (EXISTS ${ASCEND_CMAKE_DIR}/makeself.cmake)
+        set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_CMAKE_DIR}/makeself.cmake)
+      else()
+        set(CPACK_MAKESELF_PATH ${OPS_TRANSFORMER_DIR}/third_party/makeself)
+        set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${CMAKE_SOURCE_DIR}/cmake/makeself_custom.cmake)
+      endif()
     endif()
     set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
     include(CPack)

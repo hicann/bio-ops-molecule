@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file flash_attention_score_proto.cpp
@@ -58,22 +58,22 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
     for (auto &c : inputLayoutStr) {
         c = toupper(c);
     }
-    if (inputLayoutStr != "BSH" && inputLayoutStr != "BSND" && inputLayoutStr != "SBH" &&  inputLayoutStr != "BNSD" &&
+    if (inputLayoutStr != "BSH" && inputLayoutStr != "BSND" && inputLayoutStr != "SBH" && inputLayoutStr != "BNSD" &&
         inputLayoutStr != "TND") {
         OP_LOGE(context, "The inputLayout should be BSH/SBH/BSND/BNSD/TND(case-insensitive), but got %s.",
-                  inputLayoutStr.c_str());
+                inputLayoutStr.c_str());
         return GRAPH_FAILED;
     }
 
     int64_t shapeB = 1;
     int64_t shapeS = 1;
     int64_t shapeT = 0;
-     if (inputLayoutStr == "SBH") {
+    if (inputLayoutStr == "SBH") {
         shapeB = queryShape->GetDim(1);
         shapeS = queryShape->GetDim(0);
     } else if (inputLayoutStr == "TND") {
         shapeT = queryShape->GetDim(0);
-    } else if (inputLayoutStr == "BSND" || inputLayoutStr == "BSH" ) {
+    } else if (inputLayoutStr == "BSND" || inputLayoutStr == "BSH") {
         shapeB = queryShape->GetDim(0);
         shapeS = queryShape->GetDim(1);
     } else {
@@ -82,7 +82,7 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
         shapeS = queryShape->GetDim(DIM_NUM_2);
     }
     OP_LOGI(context, "InferShape info: B=%ld, N=%ld, T=%ld, S=%ld, inputLayout=%s, dtype=%s", shapeB, *headNum, shapeT,
-              shapeS, inputLayoutStr.c_str(), ge::TypeUtils::DataTypeToSerialString(queryDesc->GetDataType()).c_str());
+            shapeS, inputLayoutStr.c_str(), ge::TypeUtils::DataTypeToSerialString(queryDesc->GetDataType()).c_str());
 
     // softmaxMax, fp32: (B, N, S, 8)
     gert::Shape *softmaxMaxShape = context->GetOutputShape(0);
@@ -122,29 +122,29 @@ ge::graphStatus InferShapeFlashAttentionScore(gert::InferShapeContext *context)
     if (inputLayoutStr == "BSND" || inputLayoutStr == "BNSD") {
         auto shapeD2 = valueShape->GetDim(3);
         attentionOutShape->SetDim(3, shapeD2);
-    } else if (inputLayoutStr == "BSH" || inputLayoutStr == "SBH" ) {
+    } else if (inputLayoutStr == "BSH" || inputLayoutStr == "SBH") {
         auto N1 = *headNum;
         if (N1 == 0) {
             attentionOutShape->SetDim(DIM_NUM_2, 0);
             return GRAPH_SUCCESS;
         }
-        auto h1 =  queryShape->GetDim(DIM_NUM_2);
+        auto h1 = queryShape->GetDim(DIM_NUM_2);
         auto D1 = h1 / N1;
         if (D1 == 0) {
             attentionOutShape->SetDim(DIM_NUM_2, 0);
             return GRAPH_SUCCESS;
         }
-        auto h2 =  keyShape->GetDim(DIM_NUM_2);
+        auto h2 = keyShape->GetDim(DIM_NUM_2);
         auto N2 = h2 / D1;
         if (N2 == 0) {
             attentionOutShape->SetDim(DIM_NUM_2, 0);
             return GRAPH_SUCCESS;
         }
-        auto h3 =  valueShape->GetDim(DIM_NUM_2);
+        auto h3 = valueShape->GetDim(DIM_NUM_2);
         auto D2 = h3 / N2;
         attentionOutShape->SetDim(DIM_NUM_2, N1 * D2);
-    } else{
-        //TND
+    } else {
+        // TND
         auto shapeD2 = valueShape->GetDim(DIM_NUM_2);
         attentionOutShape->SetDim(DIM_NUM_2, shapeD2);
     }
@@ -192,6 +192,8 @@ ge::graphStatus InferDataTypeFlashAttentionScore(gert::InferDataTypeContext *con
     return GRAPH_SUCCESS;
 }
 
-IMPL_OP(FlashAttentionScore).InferShape(InferShapeFlashAttentionScore).InferDataType(InferDataTypeFlashAttentionScore);
+IMPL_OP_INFERSHAPE(FlashAttentionScore)
+    .InferShape(InferShapeFlashAttentionScore)
+    .InferDataType(InferDataTypeFlashAttentionScore);
 
 } // namespace ops

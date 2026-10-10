@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 #include "opdev/make_op_executor.h"
 #include "opdev/op_dfx.h"
@@ -20,20 +20,19 @@ OP_TYPE_REGISTER(FlashAttentionScore);
 const std::array<const aclTensor *, 4> FlashAttentionScore(
     const aclTensor *query, const aclTensor *key, const aclTensor *value, const aclTensor *realShiftOptional,
     const aclTensor *dropMaskOptional, const aclTensor *paddingMaskOptional, const aclTensor *attenMaskOptional,
-    const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
+    const aclTensor *sinkOptional, const aclIntArray *prefixOptional, const aclIntArray *actualSeqQLenOptional,
     const aclIntArray *actualSeqKvLenOptional, const aclIntArray *qStartIdxOptional,
     const aclIntArray *kvStartIdxOptional, const aclTensor *dScaleQOptional, const aclTensor *dScaleKOptional,
-    const aclTensor *dScaleVOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional, 
-    double scaleValue, double keepProb, int64_t preTockens,
-    int64_t nextTockens, int64_t headNum, const char *inputLayout, int64_t innerPrecise,
-    int64_t sparseMode, int64_t pseType, int64_t seed, int64_t offset, int64_t outDtype, const char *softmaxOutLayout,
-    aclOpExecutor *executor)
+    const aclTensor *dScaleVOptional, const aclTensor *queryRopeOptional, const aclTensor *keyRopeOptional,
+    double scaleValue, double keepProb, int64_t preTockens, int64_t nextTockens, int64_t headNum,
+    const char *inputLayout, int64_t innerPrecise, int64_t sparseMode, int64_t pseType, int64_t seed, int64_t offset,
+    int64_t outDtype, const char *softmaxOutLayout, aclOpExecutor *executor)
 {
     L0_DFX(FlashAttentionScore, query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
-           attenMaskOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional, qStartIdxOptional,
-           kvStartIdxOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional,
-           scaleValue, keepProb, preTockens, nextTockens, headNum, inputLayout, innerPrecise, sparseMode,
-           pseType, seed, offset, outDtype, softmaxOutLayout);
+           attenMaskOptional, sinkOptional, prefixOptional, actualSeqQLenOptional, actualSeqKvLenOptional,
+           qStartIdxOptional, kvStartIdxOptional, dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional,
+           keyRopeOptional, scaleValue, keepProb, preTockens, nextTockens, headNum, inputLayout, innerPrecise,
+           sparseMode, pseType, seed, offset, outDtype, softmaxOutLayout);
 
     if (realShiftOptional == nullptr) {
         realShiftOptional = executor->AllocTensor(query->GetDataType(), Format::FORMAT_ND, Format::FORMAT_ND);
@@ -110,41 +109,42 @@ const std::array<const aclTensor *, 4> FlashAttentionScore(
     auto softmaxMaxOut = executor->AllocTensor(DataType::DT_FLOAT, Format::FORMAT_ND, Format::FORMAT_ND);
     auto softmaxSumOut = executor->AllocTensor(DataType::DT_FLOAT, Format::FORMAT_ND, Format::FORMAT_ND);
     DataType outputDtype = query->GetDataType();
-    if (query->GetDataType() == DataType::DT_FLOAT8_E4M3FN ||
-        query->GetDataType() == DataType::DT_FLOAT8_E5M2 ||
+    if (query->GetDataType() == DataType::DT_FLOAT8_E4M3FN || query->GetDataType() == DataType::DT_FLOAT8_E5M2 ||
         query->GetDataType() == DataType::DT_HIFLOAT8) {
         if (outDtype == 0) {
             outputDtype = DataType::DT_FLOAT16;
-         } else {
+        } else {
             outputDtype = DataType::DT_BF16;
         }
     }
     auto softmaxOutOut = executor->AllocTensor(outputDtype, Format::FORMAT_ND, Format::FORMAT_ND);
     auto attentionOutOut = executor->AllocTensor(outputDtype, Format::FORMAT_ND, Format::FORMAT_ND);
 
-    auto ret = INFER_SHAPE(FlashAttentionScore,
-                           OP_INPUT(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional,
-                                    attenMaskOptional, prefixOptionalTensor, actualSeqQLen, actualSeqKvLen,
-                                    qStartIdxOptionalTensor, kvStartIdxOptionalTensor, dScaleQOptional, dScaleKOptional,
-                                    dScaleVOptional, queryRopeOptional, keyRopeOptional),
-                           OP_OUTPUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut),
-                           OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb),
-                                   preTockens, nextTockens, headNum, inputLayout, innerPrecise,
-                                   sparseMode, pseType, seed, offset, outDtype, softmaxOutLayout));
+    auto ret = INFER_SHAPE(
+        FlashAttentionScore,
+        OP_INPUT(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
+                 prefixOptionalTensor, actualSeqQLen, actualSeqKvLen, qStartIdxOptionalTensor, kvStartIdxOptionalTensor,
+                 dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional, sinkOptional),
+        OP_OUTPUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut),
+        OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb), preTockens, nextTockens, headNum,
+                inputLayout, innerPrecise, sparseMode, pseType, seed, offset, outDtype, softmaxOutLayout));
     if (ret != ACLNN_SUCCESS) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "FlashAttentionScore InferShape failed.");
         return {nullptr, nullptr, nullptr, nullptr};
     }
 
-    ADD_TO_LAUNCHER_LIST_AICORE(
+    ret = ADD_TO_LAUNCHER_LIST_AICORE(
         FlashAttentionScore,
         OP_INPUT(query, key, value, realShiftOptional, dropMaskOptional, paddingMaskOptional, attenMaskOptional,
                  prefixOptionalTensor, actualSeqQLen, actualSeqKvLen, qStartIdxOptionalTensor, kvStartIdxOptionalTensor,
-                 dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional),
+                 dScaleQOptional, dScaleKOptional, dScaleVOptional, queryRopeOptional, keyRopeOptional, sinkOptional),
         OP_OUTPUT(softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut),
-        OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb), preTockens,
-                nextTockens, headNum, inputLayout, innerPrecise, sparseMode, pseType,
-                seed, offset, outDtype, softmaxOutLayout));
+        OP_ATTR(static_cast<float>(scaleValue), static_cast<float>(keepProb), preTockens, nextTockens, headNum,
+                inputLayout, innerPrecise, sparseMode, pseType, seed, offset, outDtype, softmaxOutLayout));
+    if (ret != ACLNN_SUCCESS) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "FlashAttentionScore launch kernel failed.");
+        return {nullptr, nullptr, nullptr, nullptr};
+    }
     return {softmaxMaxOut, softmaxSumOut, softmaxOutOut, attentionOutOut};
 }
 

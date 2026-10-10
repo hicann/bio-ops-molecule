@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file memory_copy.h
@@ -20,12 +20,8 @@
 #include "fia_public_define.h"
 
 constexpr uint32_t HALF_SIZE_DIVISOR = 2;
-
-constexpr uint32_t AXIS_ZERO = 0;
-constexpr uint32_t AXIS_ONE = 1;
-constexpr uint32_t AXIS_TWO = 2;
-constexpr uint32_t AXIS_THREE = 3;
-constexpr uint32_t AXIS_FOUR = 4;
+constexpr uint32_t ND_MATRIX_STRIDE_LIMIT =
+    65536; // Mutil ND2NZ搬运时，Nd2NzParams支持的srcNdMatrixStride的取值范围为[0, 65536]，单位为元素
 // ----------------------------------------------GmLayout--------------------------------
 enum class GmFormat {
     BSNGD = 0,
@@ -41,17 +37,16 @@ enum class GmFormat {
     PA_BnNBsD = 10,
     PA_NZ = 11,
     NGD = 12, // post_quant
-    ND = 13, //antiquant no PA
+    ND = 13,  // antiquant no PA
     BS2 = 14,
     BNS2 = 15,
-    PA_BnBs = 16, //antiquant PA
+    PA_BnBs = 16, // antiquant PA
     PA_BnNBs = 17,
-    BN2GS1S2 = 18 //PSE_GmFormat
+    BN2GS1S2 = 18 // PSE_GmFormat
 };
 
 template <GmFormat FORMAT>
-struct GmLayout {
-};
+struct GmLayout {};
 
 template <>
 struct GmLayout<GmFormat::BSNGD> {
@@ -59,7 +54,8 @@ struct GmLayout<GmFormat::BSNGD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d)
+    {
         shape = AscendC::MakeShape(b, n, g, s, d);
         uint64_t dStride = 1;
         uint64_t gStride = dStride * d;
@@ -76,7 +72,8 @@ struct GmLayout<GmFormat::BNGSD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d)
+    {
         shape = AscendC::MakeShape(b, n, g, s, d);
         uint64_t dStride = 1;
         uint64_t sStride = dStride * d;
@@ -93,7 +90,8 @@ struct GmLayout<GmFormat::NGBSD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t g, uint32_t s, uint32_t d)
+    {
         shape = AscendC::MakeShape(b, n, g, s, d);
         uint64_t dStride = 1;
         uint64_t sStride = dStride * d;
@@ -110,7 +108,8 @@ struct GmLayout<GmFormat::TNGD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t g, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t g, uint32_t d)
+    {
         shape = AscendC::MakeShape(t, n, g, d);
         uint64_t dStride = 1;
         uint64_t gStride = dStride * d;
@@ -126,7 +125,8 @@ struct GmLayout<GmFormat::NGTD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t g, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t g, uint32_t d)
+    {
         shape = AscendC::MakeShape(t, n, g, d);
         uint64_t dStride = 1;
         uint64_t tStride = dStride * d;
@@ -142,7 +142,8 @@ struct GmLayout<GmFormat::BSND> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s, uint32_t d)
+    {
         shape = AscendC::MakeShape(b, n, s, d);
         uint64_t dStride = 1;
         uint64_t nStride = dStride * d;
@@ -158,7 +159,8 @@ struct GmLayout<GmFormat::BNSD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s, uint32_t d)
+    {
         shape = AscendC::MakeShape(b, n, s, d);
         uint64_t dStride = 1;
         uint64_t sStride = dStride * d;
@@ -174,7 +176,8 @@ struct GmLayout<GmFormat::TND> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t d)
+    {
         shape = AscendC::MakeShape(t, n, d);
         uint64_t dStride = 1;
         uint64_t nStride = dStride * d;
@@ -189,7 +192,8 @@ struct GmLayout<GmFormat::NTD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t t, uint32_t n, uint32_t d)
+    {
         shape = AscendC::MakeShape(t, n, d);
         uint64_t dStride = 1;
         uint64_t tStride = dStride * d;
@@ -204,7 +208,8 @@ struct GmLayout<GmFormat::PA_BnBsND> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d)
+    {
         shape = AscendC::MakeShape(n, blockSize, d);
         uint64_t dStride = 1;
         uint64_t nStride = dStride * d;
@@ -220,7 +225,8 @@ struct GmLayout<GmFormat::PA_BnNBsD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d)
+    {
         shape = AscendC::MakeShape(n, blockSize, d);
         uint64_t dStride = 1;
         uint64_t bsStride = dStride * d;
@@ -236,7 +242,8 @@ struct GmLayout<GmFormat::PA_NZ> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d1, uint32_t d0) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize, uint32_t d1, uint32_t d0)
+    {
         shape = AscendC::MakeShape(n, d1, blockSize, d0);
         uint64_t d0Stride = 1;
         uint64_t bsStride = d0Stride * d0;
@@ -254,7 +261,8 @@ struct GmLayout<GmFormat::NGD> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t g, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t g, uint32_t d)
+    {
         shape = AscendC::MakeShape(n, g, d);
         uint64_t dStride = 1;
         uint64_t gStride = dStride * d;
@@ -263,18 +271,19 @@ struct GmLayout<GmFormat::NGD> {
     }
 };
 
-//antiquant
+// antiquant
 template <>
 struct GmLayout<GmFormat::ND> {
     AscendC::Shape<uint32_t, uint32_t> shape;
     AscendC::Stride<uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t d) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t d)
+    {
         shape = AscendC::MakeShape(n, d);
 
         uint64_t dStride = 1;
-        uint64_t nStride = dStride * d; //headDim
+        uint64_t nStride = dStride * d; // headDim
         stride = AscendC::MakeStride(nStride, dStride);
     }
 };
@@ -284,7 +293,8 @@ struct GmLayout<GmFormat::BS2> {
     AscendC::Stride<uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t s) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t s)
+    {
         shape = AscendC::MakeShape(b, s);
 
         uint64_t sStride = 1;
@@ -299,23 +309,25 @@ struct GmLayout<GmFormat::BNS2> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s) {
+    __aicore__ inline void MakeLayout(uint32_t b, uint32_t n, uint32_t s)
+    {
         shape = AscendC::MakeShape(b, n, s);
 
         uint64_t sStride = 1;
         uint64_t nStride = sStride * s;
         uint64_t bStride = nStride * n;
-        
+
         stride = AscendC::MakeStride(bStride, nStride, sStride);
     }
 };
 template <>
-struct GmLayout<GmFormat::PA_BnBs> { 
+struct GmLayout<GmFormat::PA_BnBs> {
     AscendC::Shape<uint32_t> shape;
     AscendC::Stride<uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t blockSize) {
+    __aicore__ inline void MakeLayout(uint32_t blockSize)
+    {
         shape = AscendC::MakeShape(blockSize);
 
         uint64_t bsStride = 1;
@@ -329,17 +341,18 @@ struct GmLayout<GmFormat::PA_BnNBs> {
     AscendC::Stride<uint64_t, uint64_t, uint64_t> stride;
 
     __aicore__ inline GmLayout() = default;
-    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize) {
+    __aicore__ inline void MakeLayout(uint32_t n, uint32_t blockSize)
+    {
         shape = AscendC::MakeShape(n, blockSize);
 
         uint64_t bsStride = 1;
         uint64_t nStride = bsStride * blockSize;
-        uint64_t bnStride = nStride * n; //blockSize * kvHeadNum
+        uint64_t bnStride = nStride * n; // blockSize * kvHeadNum
         stride = AscendC::MakeStride(bnStride, nStride, bsStride);
     }
 };
 
-//PSE_GmLayout
+// PSE_GmLayout
 template <>
 struct GmLayout<GmFormat::BN2GS1S2> {
     AscendC::Shape<uint32_t, uint32_t, uint32_t, uint32_t, uint32_t> shape;
@@ -359,14 +372,14 @@ struct GmLayout<GmFormat::BN2GS1S2> {
 };
 
 // ----------------------------------------------ActualSeqLensParser--------------------------------
-enum class ActualSeqLensMode
-{
+enum class ActualSeqLensMode {
     BY_BATCH = 0,
     ACCUM = 1,
 };
 
 template <FIA_LAYOUT LAYOUT_T>
-__aicore__ inline constexpr ActualSeqLensMode GetQActSeqMode() {
+__aicore__ inline constexpr ActualSeqLensMode GetQActSeqMode()
+{
     if constexpr (LAYOUT_T == FIA_LAYOUT::TND || LAYOUT_T == FIA_LAYOUT::NTD) {
         return ActualSeqLensMode::ACCUM;
     } else {
@@ -374,7 +387,8 @@ __aicore__ inline constexpr ActualSeqLensMode GetQActSeqMode() {
     }
 }
 template <FIA_LAYOUT LAYOUT_T, const bool PAGE_ATTENTION>
-__aicore__ inline constexpr ActualSeqLensMode GetKvActSeqMode() {
+__aicore__ inline constexpr ActualSeqLensMode GetKvActSeqMode()
+{
     if constexpr (PAGE_ATTENTION) {
         return ActualSeqLensMode::BY_BATCH;
     }
@@ -387,15 +401,15 @@ __aicore__ inline constexpr ActualSeqLensMode GetKvActSeqMode() {
 
 
 template <ActualSeqLensMode MODE>
-class ActualSeqLensParser {
-};
+class ActualSeqLensParser {};
 
 template <>
 class ActualSeqLensParser<ActualSeqLensMode::ACCUM> {
 public:
     __aicore__ inline ActualSeqLensParser() = default;
 
-    __aicore__ inline void Init(GlobalTensor<uint64_t> actualSeqLengthsGm, uint32_t actualLenDims, uint64_t defaultVal = 0)
+    __aicore__ inline void Init(GlobalTensor<uint64_t> actualSeqLengthsGm, uint32_t actualLenDims,
+                                uint64_t defaultVal = 0)
     {
         this->actualSeqLengthsGm = actualSeqLengthsGm;
         this->actualLenDims = actualLenDims;
@@ -421,6 +435,7 @@ public:
     {
         return actualSeqLengthsGm.GetValue(actualLenDims - 1);
     }
+
 private:
     GlobalTensor<uint64_t> actualSeqLengthsGm;
     uint32_t actualLenDims;
@@ -449,10 +464,11 @@ public:
         return actualSeqLengthsGm.GetValue(bIdx);
     }
 
-    __aicore__ inline uint32_t GetActualLenDims() const 
+    __aicore__ inline uint32_t GetActualLenDims() const
     {
         return actualLenDims;
     }
+
 private:
     GlobalTensor<uint64_t> actualSeqLengthsGm;
     uint32_t actualLenDims;
@@ -474,14 +490,14 @@ public:
     {
         return blockTableGm.GetValue(bIdx * maxblockNumPerBatch + blockIdxInBatch);
     }
+
 private:
     GlobalTensor<int32_t> blockTableGm;
     uint32_t maxblockNumPerBatch;
 };
 
 // ----------------------------------------------GmLayoutParams--------------------------------
-enum class FormatCategory
-{
+enum class FormatCategory {
     GM_Q_OUT_BNGSD = 0,
     GM_Q_OUT_TND = 1,
     GM_KV_BNSD = 2,
@@ -489,12 +505,12 @@ enum class FormatCategory
     GM_KV_PA_BNBD = 4,
     GM_KV_PA_NZ = 5,
     GM_POST_QUANT_NGD = 6, // post_quant
-    GM_ANTIQ_ND = 7, //antiquant no PA
+    GM_ANTIQ_ND = 7,       // antiquant no PA
     GM_ANTIQ_BS = 8,
     GM_ANTIQ_BNS = 9,
-    GM_ANTIQ_BnBs = 10, //antiquant PA
+    GM_ANTIQ_BnBs = 10, // antiquant PA
     GM_ANTIQ_BnNBs = 11,
-    GM_PSE_BN2GS1S2 = 12 //PSE
+    GM_PSE_BN2GS1S2 = 12 // PSE
 };
 
 template <GmFormat FORMAT>
@@ -566,7 +582,7 @@ struct GmLayoutParams<GmFormat::NGD> {
     static constexpr FormatCategory CATEGORY = FormatCategory::GM_POST_QUANT_NGD;
 };
 
-//antiquant
+// antiquant
 template <>
 struct GmLayoutParams<GmFormat::ND> {
     static constexpr FormatCategory CATEGORY = FormatCategory::GM_ANTIQ_ND;
@@ -588,7 +604,7 @@ struct GmLayoutParams<GmFormat::PA_BnNBs> {
     static constexpr FormatCategory CATEGORY = FormatCategory::GM_ANTIQ_BnNBs;
 };
 
-//pse
+// pse
 template <>
 struct GmLayoutParams<GmFormat::BN2GS1S2> {
     static constexpr FormatCategory CATEGORY = FormatCategory::GM_PSE_BN2GS1S2;
@@ -602,13 +618,18 @@ template <GmFormat FORMAT>
 struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_Q_OUT_BNGSD> {
     GmLayout<FORMAT> gmLayout;
     ActualSeqLensParser<ActualSeqLensMode::BY_BATCH> actualSeqLensQParser;
+    bool isQPaddingFlag = false;
+    uint64_t qPaddingSize = 0;
 
     __aicore__ inline OffsetCalculatorImpl() = default;
 
-    __aicore__ inline void Init(uint32_t b, uint32_t n2, uint32_t g, uint32_t s1, uint32_t d, GlobalTensor<uint64_t> actualSeqLengthsGmQ,
-                                uint32_t actualLenQDims)
+    __aicore__ inline void Init(uint32_t b, uint32_t n2, uint32_t g, uint32_t s1, uint32_t d,
+                                GlobalTensor<uint64_t> actualSeqLengthsGmQ, uint32_t actualLenQDims,
+                                bool isQPaddingFlag = false, uint64_t qPaddingSize = 0)
     {
-        if(actualLenQDims != 0) { 
+        this->isQPaddingFlag = isQPaddingFlag;
+        this->qPaddingSize = qPaddingSize;
+        if (actualLenQDims != 0) {
             actualSeqLensQParser.Init(actualSeqLengthsGmQ, actualLenQDims, 0);
         }
         gmLayout.MakeLayout(b, n2, g, s1, d);
@@ -616,6 +637,9 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_Q_OUT_BNGSD> {
 
     __aicore__ inline uint64_t GetOffset(uint32_t bIdx, uint32_t n2Idx, uint32_t gIdx, uint32_t s1Idx, uint32_t dIdx)
     {
+        if (isQPaddingFlag) {
+            s1Idx += GetDimS1() - qPaddingSize - actualSeqLensQParser.GetActualSeqLength(bIdx);
+        }
         uint64_t offset = bIdx * GetStrideB() + n2Idx * GetStrideN2() + gIdx * GetStrideG() + s1Idx * GetStrideS1() +
                           dIdx * GetStrideD();
         return offset;
@@ -624,53 +648,53 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_Q_OUT_BNGSD> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideS1()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_FOUR>(gmLayout.stride);
+        return AscendC::Std::get<4>(gmLayout.stride); // 4:代表第5个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint64_t GetDimB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetDimS1()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.shape);
+        return AscendC::Std::get<3>(gmLayout.shape); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_FOUR>(gmLayout.shape);
+        return AscendC::Std::get<4>(gmLayout.shape); // 4:代表第5个维度，索引从0开始
     }
 };
 
@@ -698,22 +722,22 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_Q_OUT_TND> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideT()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideS1()
@@ -724,28 +748,31 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_Q_OUT_TND> {
     // Get Dim
     __aicore__ inline uint64_t GetDimT()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.shape);
+        return AscendC::Std::get<3>(gmLayout.shape); // 3:代表第4个维度，索引从0开始
     }
 };
 
 template <GmFormat FORMAT>
 struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_BNSD> {
     GmLayout<FORMAT> gmLayout;
+    ActualSeqLensParser<ActualSeqLensMode::BY_BATCH> actualSeqLensKVParser;
+    bool isKvPaddingFlag = false;
+    uint64_t kvPaddingSize = 0;
 
     __aicore__ inline OffsetCalculatorImpl() = default;
 
@@ -754,8 +781,24 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_BNSD> {
         gmLayout.MakeLayout(b, n2, s2, d);
     }
 
+    __aicore__ inline void Init(uint32_t b, uint32_t n2, uint32_t s2, uint32_t d,
+                                GlobalTensor<uint64_t> actualSeqLengthsGm, uint32_t actualLenKvDims,
+                                bool isKvPaddingFlag = false, uint64_t kvPaddingSize = 0)
+    {
+        this->isKvPaddingFlag = isKvPaddingFlag;
+        this->kvPaddingSize = kvPaddingSize;
+        if (actualLenKvDims != 0) {
+            actualSeqLensKVParser.Init(actualSeqLengthsGm, actualLenKvDims, 0);
+        }
+        gmLayout.MakeLayout(b, n2, s2, d);
+    }
+
     __aicore__ inline uint64_t GetOffset(uint32_t bIdx, uint32_t n2Idx, uint32_t s2Idx, uint32_t dIdx)
     {
+        if (isKvPaddingFlag) {
+            s2Idx += GetDimS2() - kvPaddingSize - actualSeqLensKVParser.GetActualSeqLength(bIdx);
+        }
+
         uint64_t offset = bIdx * GetStrideB() + n2Idx * GetStrideN2() + s2Idx * GetStrideS2() + dIdx * GetStrideD();
         return offset;
     }
@@ -763,43 +806,43 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_BNSD> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideS2()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint64_t GetDimB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimS2()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.shape);
+        return AscendC::Std::get<3>(gmLayout.shape); // 3:代表第4个维度，索引从0开始
     }
 };
 
@@ -827,17 +870,17 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_TND> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideT()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideS2()
@@ -848,17 +891,17 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_TND> {
     // Get Dim
     __aicore__ inline uint64_t GetDimT()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 };
 
@@ -889,38 +932,38 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_PA_BNBD> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideBlockNum()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideBlockSize()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint64_t GetN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetBlockSize()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetD()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 };
 
@@ -946,56 +989,56 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_KV_PA_NZ> {
 
         uint32_t d1Idx = dIdx / GetD0();
         uint32_t d0Idx = dIdx % GetD0();
-        uint64_t offset = blockIdx * GetStrideBlockNum() + n2Idx * GetStrideN2() +
-                          d1Idx * GetStrideD1() + bsIdx * GetStrideBlockSize() + d0Idx * GetStrideD0();
+        uint64_t offset = blockIdx * GetStrideBlockNum() + n2Idx * GetStrideN2() + d1Idx * GetStrideD1() +
+                          bsIdx * GetStrideBlockSize() + d0Idx * GetStrideD0();
         return offset;
     }
 
     // Get Stride
     __aicore__ inline uint64_t GetStrideBlockNum()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideD1()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideBlockSize()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideD0()
     {
-        return AscendC::Std::get<AXIS_FOUR>(gmLayout.stride);
+        return AscendC::Std::get<4>(gmLayout.stride); // 4:代表第5个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint64_t GetN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetD1()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint64_t GetBlockSize()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetD0()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.shape);
+        return AscendC::Std::get<3>(gmLayout.shape); // 3:代表第4个维度，索引从0开始
     }
 };
 
@@ -1020,37 +1063,37 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_POST_QUANT_NGD> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideG()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimG()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 };
 
-//antiquant
+// antiquant
 template <GmFormat FORMAT>
 struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_ND> {
     GmLayout<FORMAT> gmLayout;
@@ -1071,23 +1114,23 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_ND> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideD()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimD()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 };
 
@@ -1111,23 +1154,23 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BS> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideS2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimS2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 };
 
@@ -1151,33 +1194,33 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BNS> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideS2()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimS2()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 };
 
@@ -1188,8 +1231,7 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnBs> {
 
     __aicore__ inline OffsetCalculatorImpl() = default;
 
-    __aicore__ inline void Init(uint32_t blockSize, 
-                                GlobalTensor<int32_t> blockTableGm, uint32_t maxblockNumPerBatch)
+    __aicore__ inline void Init(uint32_t blockSize, GlobalTensor<int32_t> blockTableGm, uint32_t maxblockNumPerBatch)
     {
         blockTableParser.Init(blockTableGm, maxblockNumPerBatch);
         gmLayout.MakeLayout(blockSize);
@@ -1200,8 +1242,7 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnBs> {
         uint64_t blockIdxInBatch = sIdx / GetStrideBlockSize(); // 获取block table上的索引
         uint64_t bsIdx = sIdx % GetStrideBlockSize();           // 获取在单个块上超出的行数
         int32_t blockIdx = blockTableParser.GetBlockIdx(bIdx, blockIdxInBatch);
-        uint64_t offset =
-            blockIdx * GetStrideBlockNum() + bsIdx * GetStrideBlockSize();
+        uint64_t offset = blockIdx * GetStrideBlockNum() + bsIdx * GetStrideBlockSize();
 
         return offset;
     }
@@ -1210,18 +1251,18 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnBs> {
 
     __aicore__ inline uint64_t GetStrideBlockNum()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideBlockSize()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimBlockSize()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 };
 
@@ -1232,8 +1273,8 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnNBs> {
 
     __aicore__ inline OffsetCalculatorImpl() = default;
 
-    __aicore__ inline void Init(uint32_t n, uint32_t blockSize, 
-                                GlobalTensor<int32_t> blockTableGm, uint32_t maxblockNumPerBatch)
+    __aicore__ inline void Init(uint32_t n, uint32_t blockSize, GlobalTensor<int32_t> blockTableGm,
+                                uint32_t maxblockNumPerBatch)
     {
         blockTableParser.Init(blockTableGm, maxblockNumPerBatch);
         gmLayout.MakeLayout(n, blockSize);
@@ -1244,8 +1285,7 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnNBs> {
         uint64_t blockIdxInBatch = sIdx / GetStrideBlockSize(); // 获取block table上的索引
         uint64_t bsIdx = sIdx % GetStrideBlockSize();           // 获取在单个块上超出的行数
         int32_t blockIdx = blockTableParser.GetBlockIdx(bIdx, blockIdxInBatch);
-        uint64_t offset =
-            blockIdx * GetStrideBlockNum() + nIdx * GetStrideN() + bsIdx * GetStrideBlockSize();
+        uint64_t offset = blockIdx * GetStrideBlockNum() + nIdx * GetStrideN() + bsIdx * GetStrideBlockSize();
 
         return offset;
     }
@@ -1254,45 +1294,58 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_ANTIQ_BnNBs> {
 
     __aicore__ inline uint64_t GetStrideBlockNum()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideBlockSize()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimN()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimBlockSize()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 };
 
-//PSE
+// PSE
 template <GmFormat FORMAT>
 struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_PSE_BN2GS1S2> {
     GmLayout<FORMAT> gmLayout;
+    ActualSeqLensParser<ActualSeqLensMode::BY_BATCH> actualSeqLensQParser;
+    bool isQPaddingFlag = false;
+    uint64_t qPaddingSize = 0;
 
     __aicore__ inline OffsetCalculatorImpl() = default;
 
-    __aicore__ inline void Init(uint32_t b, uint32_t n2, uint32_t g, uint32_t s1, uint32_t s2)
+    __aicore__ inline void Init(uint32_t b, uint32_t n2, uint32_t g, uint32_t s1, uint32_t s2,
+                                GlobalTensor<uint64_t> actualSeqLengthsGmQ, uint32_t actualLenQDims,
+                                bool isQPaddingFlag = false, uint64_t qPaddingSize = 0)
     {
+        this->isQPaddingFlag = isQPaddingFlag;
+        this->qPaddingSize = qPaddingSize;
+        if (actualLenQDims != 0) {
+            actualSeqLensQParser.Init(actualSeqLengthsGmQ, actualLenQDims, 0);
+        }
         gmLayout.MakeLayout(b, n2, g, s1, s2);
     }
 
     __aicore__ inline uint64_t GetOffset(uint32_t bIdx, uint32_t n2Idx, uint32_t gIdx, uint32_t s1Idx, uint32_t s2Idx)
     {
+        if (isQPaddingFlag) {
+            s1Idx += GetDimS1() - qPaddingSize - actualSeqLensQParser.GetActualSeqLength(bIdx);
+        }
         uint64_t offset = bIdx * GetStrideB() + n2Idx * GetStrideN2() + gIdx * GetStrideG() + s1Idx * GetStrideS1() +
                           s2Idx * GetStrideS2();
         return offset;
@@ -1301,59 +1354,58 @@ struct OffsetCalculatorImpl<FORMAT, FormatCategory::GM_PSE_BN2GS1S2> {
     // Get Stride
     __aicore__ inline uint64_t GetStrideB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.stride);
+        return AscendC::Std::get<0>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.stride);
+        return AscendC::Std::get<1>(gmLayout.stride);
     }
 
     __aicore__ inline uint64_t GetStrideG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.stride);
+        return AscendC::Std::get<2>(gmLayout.stride); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideS1()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.stride);
+        return AscendC::Std::get<3>(gmLayout.stride); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint64_t GetStrideS2()
     {
-        return AscendC::Std::get<AXIS_FOUR>(gmLayout.stride);
+        return AscendC::Std::get<4>(gmLayout.stride); // 4:代表第5个维度，索引从0开始
     }
 
     // Get Dim
     __aicore__ inline uint32_t GetDimB()
     {
-        return AscendC::Std::get<AXIS_ZERO>(gmLayout.shape);
+        return AscendC::Std::get<0>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimN2()
     {
-        return AscendC::Std::get<AXIS_ONE>(gmLayout.shape);
+        return AscendC::Std::get<1>(gmLayout.shape);
     }
 
     __aicore__ inline uint32_t GetDimG()
     {
-        return AscendC::Std::get<AXIS_TWO>(gmLayout.shape);
+        return AscendC::Std::get<2>(gmLayout.shape); // 2:代表第3个维度，索引从0开始
     }
 
     __aicore__ inline uint32_t GetDimS1()
     {
-        return AscendC::Std::get<AXIS_THREE>(gmLayout.shape);
+        return AscendC::Std::get<3>(gmLayout.shape); // 3:代表第4个维度，索引从0开始
     }
 
     __aicore__ inline uint32_t GetDimS2()
     {
-        return AscendC::Std::get<AXIS_FOUR>(gmLayout.shape);
+        return AscendC::Std::get<4>(gmLayout.shape); // 4:代表第5个维度，索引从0开始
     }
 };
 
 template <GmFormat FORMAT>
-struct OffsetCalculator : public OffsetCalculatorImpl<FORMAT, GmLayoutParams<FORMAT>::CATEGORY> {
-};
+struct OffsetCalculator : public OffsetCalculatorImpl<FORMAT, GmLayoutParams<FORMAT>::CATEGORY> {};
 
 // ----------------------------------------------CopyQueryGmToL1--------------------------------
 template <typename Q_T, GmFormat FORMAT>
@@ -1362,8 +1414,7 @@ struct FaGmTensor {
     OffsetCalculator<FORMAT> offsetCalculator;
 };
 
-enum class L1Format
-{
+enum class L1Format {
     NZ = 0
 };
 
@@ -1383,18 +1434,18 @@ struct GmCoord {
 };
 
 template <typename T>
-__aicore__ inline void CopySingleMatrixNDToNZ(LocalTensor<T> l1Tensor, const GlobalTensor<T> gmTensor,
-    uint32_t nValue, uint32_t dValue, uint32_t srcDValue, uint32_t dstNzC0Stride)
+__aicore__ inline void CopySingleMatrixNDToNZ(LocalTensor<T> l1Tensor, const GlobalTensor<T> gmTensor, uint32_t nValue,
+                                              uint32_t dValue, uint32_t srcDValue, uint32_t dstNzC0Stride)
 {
     Nd2NzParams nd2nzPara;
     nd2nzPara.ndNum = 1;
-    nd2nzPara.nValue = nValue; //nd矩阵的行数
+    nd2nzPara.nValue = nValue; // nd矩阵的行数
     if constexpr (IsSameType<T, int4b_t>::value) {
         nd2nzPara.dValue = dValue / HALF_SIZE_DIVISOR;
         nd2nzPara.srcDValue = srcDValue / HALF_SIZE_DIVISOR;
     } else {
-        nd2nzPara.dValue = dValue; //nd矩阵的列数
-        nd2nzPara.srcDValue = srcDValue; //同一nd矩阵相邻行起始地址间的偏移
+        nd2nzPara.dValue = dValue;       // nd矩阵的列数
+        nd2nzPara.srcDValue = srcDValue; // 同一nd矩阵相邻行起始地址间的偏移
     }
     nd2nzPara.dstNzC0Stride = dstNzC0Stride;
     nd2nzPara.dstNzNStride = 1;
@@ -1403,18 +1454,50 @@ __aicore__ inline void CopySingleMatrixNDToNZ(LocalTensor<T> l1Tensor, const Glo
     DataCopy(l1Tensor, gmTensor, nd2nzPara);
 }
 
+template <typename T>
+__aicore__ inline void CopyMultiMatrixNDToNZ(LocalTensor<T> l1Tensor, const GlobalTensor<T> gmTensor,
+                                             uint32_t srcNdMatrixNum, uint32_t srcNdMatrixStride,
+                                             uint32_t dstNzMatrixStride, uint32_t nValue, uint32_t dValue,
+                                             uint32_t srcDValue, uint32_t dstNzC0Stride)
+{
+    if (unlikely(srcNdMatrixStride > ND_MATRIX_STRIDE_LIMIT)) {
+        uint64_t l1Offset = 0;
+        uint64_t gmOffset = 0;
+        for (uint32_t i = 0; i < srcNdMatrixNum; i++) {
+            CopySingleMatrixNDToNZ(l1Tensor[l1Offset], gmTensor[gmOffset], nValue, dValue, srcDValue, dstNzC0Stride);
+            gmOffset += srcNdMatrixStride;
+            l1Offset += dstNzMatrixStride;
+        }
+    } else {
+        Nd2NzParams nd2nzPara;
+        nd2nzPara.ndNum = srcNdMatrixNum;
+        nd2nzPara.nValue = nValue; // nd矩阵的行数
+        if constexpr (IsSameType<T, int4b_t>::value) {
+            nd2nzPara.dValue = dValue / HALF_SIZE_DIVISOR;
+            nd2nzPara.srcDValue = srcDValue / HALF_SIZE_DIVISOR;
+        } else {
+            nd2nzPara.dValue = dValue;       // nd矩阵的列数
+            nd2nzPara.srcDValue = srcDValue; // 同一nd矩阵相邻行起始地址间的偏移
+        }
+        nd2nzPara.dstNzC0Stride = dstNzC0Stride;
+        nd2nzPara.dstNzNStride = 1;
+        nd2nzPara.srcNdMatrixStride = srcNdMatrixStride;
+        nd2nzPara.dstNzMatrixStride = dstNzMatrixStride;
+        DataCopy(l1Tensor, gmTensor, nd2nzPara);
+    }
+}
+
 template <typename Q_T, GmFormat GM_FORMAT, L1Format L1_FORMAT = L1Format::NZ>
 class CopyQueryGmToL1 {
 public:
-    __aicore__ inline void operator()(FaL1Tensor<Q_T, L1_FORMAT> &dstTensor,
-                                      FaGmTensor<Q_T, GM_FORMAT> &srcTensor,
+    __aicore__ inline void operator()(FaL1Tensor<Q_T, L1_FORMAT> &dstTensor, FaGmTensor<Q_T, GM_FORMAT> &srcTensor,
                                       GmCoord &gmCoord)
     {
         if constexpr ((GM_FORMAT == GmFormat::BSNGD) || (GM_FORMAT == GmFormat::TNGD)) {
             ProcessS1G(dstTensor, srcTensor, gmCoord);
         } else if constexpr (GM_FORMAT == GmFormat::BNGSD) {
             OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
-            if( offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0 ) {
+            if (offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
                 ProcessGS1(dstTensor, srcTensor, gmCoord);
             } else {
                 ProcessContinuous(dstTensor, srcTensor, gmCoord);
@@ -1437,6 +1520,12 @@ private:
         uint64_t queryGmbaseOffset =
             offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, 0, s1IdxStart, gmCoord.dIdx);
 
+        if (offsetCalculator.GetDimG() == 1) {
+            CopySingleMatrixNDToNZ(dstTensor.tensor, srcTensor.gmTensor[queryGmbaseOffset], s1IdxEnd - s1IdxStart,
+                                   gmCoord.dDealSize, offsetCalculator.GetStrideS1(), dstTensor.rowCount);
+            return;
+        }
+
         // 处理第一个S
         uint32_t headSize = 0;
         if (s1IdxStart == s1IdxEnd) {
@@ -1453,13 +1542,13 @@ private:
             // 处理中间块
             uint64_t gmOffset = queryGmbaseOffset + offsetCalculator.GetStrideS1();
             uint64_t l1Offset = headSize * 16U;
-            for (uint32_t i = s1IdxStart + 1; i < s1IdxEnd; i++) {
-                CopySingleMatrixNDToNZ(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset],
-                                       offsetCalculator.GetDimG(), gmCoord.dDealSize, offsetCalculator.GetStrideG(),
-                                       dstTensor.rowCount);
-
-                gmOffset += offsetCalculator.GetStrideS1();
-                l1Offset += offsetCalculator.GetDimG() * 16U;
+            if (s1IdxEnd - s1IdxStart > 1) {
+                CopyMultiMatrixNDToNZ(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset],
+                                      s1IdxEnd - s1IdxStart - 1, offsetCalculator.GetStrideS1(),
+                                      offsetCalculator.GetDimG() * 16U, offsetCalculator.GetDimG(), gmCoord.dDealSize,
+                                      offsetCalculator.GetStrideG(), dstTensor.rowCount);
+                gmOffset += (s1IdxEnd - s1IdxStart - 1) * offsetCalculator.GetStrideS1();
+                l1Offset += (s1IdxEnd - s1IdxStart - 1) * offsetCalculator.GetDimG() * 16U;
             }
 
             // 处理尾块
@@ -1478,8 +1567,7 @@ private:
         uint32_t gIdxStart = gmCoord.gS1Idx / offsetCalculator.GetDimS1();
         uint32_t s1IdxStart = gmCoord.gS1Idx % offsetCalculator.GetDimS1();
 
-        uint64_t offset =
-            offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, s1IdxStart, gmCoord.dIdx);
+        uint64_t offset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, s1IdxStart, gmCoord.dIdx);
         CopySingleMatrixNDToNZ(dstTensor.tensor, srcTensor.gmTensor[offset], gmCoord.gS1DealSize, gmCoord.dDealSize,
                                offsetCalculator.GetDimD(), dstTensor.rowCount);
     }
@@ -1493,18 +1581,17 @@ private:
         if constexpr (GmLayoutParams<GM_FORMAT>::CATEGORY == FormatCategory::GM_Q_OUT_TND) {
             s1Size = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(gmCoord.bIdx);
         } else {
-            if( offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0 ) {
+            if (offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
                 s1Size = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(gmCoord.bIdx);
             } else {
                 s1Size = offsetCalculator.GetDimS1();
             }
         }
-        if (s1Size != 0) {
-            uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
-            uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
-            uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
-            uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
-        }
+
+        uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
+        uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
+        uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
+        uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
 
         uint64_t queryGmbaseOffset =
             offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, 0, gmCoord.dIdx);
@@ -1525,11 +1612,13 @@ private:
             // 处理中间块
             uint64_t gmOffset = queryGmbaseOffset + offsetCalculator.GetStrideG();
             uint64_t l1Offset = headSize * 16U;
-            for (uint32_t i = gIdxStart + 1; i < gIdxEnd; i++) {
-                CopySingleMatrixNDToNZ(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], s1Size,
-                                       gmCoord.dDealSize, offsetCalculator.GetStrideS1(), dstTensor.rowCount);
-                gmOffset += offsetCalculator.GetStrideG();
-                l1Offset += s1Size * 16U;
+
+            if (gIdxEnd - gIdxStart > 1) {
+                CopyMultiMatrixNDToNZ(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], gIdxEnd - gIdxStart - 1,
+                                      offsetCalculator.GetStrideG(), s1Size * 16U, s1Size, gmCoord.dDealSize,
+                                      offsetCalculator.GetStrideS1(), dstTensor.rowCount);
+                gmOffset += (gIdxEnd - gIdxStart - 1) * offsetCalculator.GetStrideG();
+                l1Offset += (gIdxEnd - gIdxStart - 1) * s1Size * 16U;
             }
 
             // 处理尾块
@@ -1542,8 +1631,7 @@ private:
 };
 
 // ----------------------------------------------CopyAttenOutUbToGm--------------------------------
-enum class UbFormat
-{
+enum class UbFormat {
     GS1 = 0,
     S1G = 1
 };
@@ -1556,11 +1644,11 @@ struct FaUbTensor {
 };
 
 template <typename OUT_T, GmFormat GM_FORMAT, UbFormat UB_FORMAT>
-class CopyAttenOutUbToGm
-{
+class CopyAttenOutUbToGm {
 public:
     __aicore__ inline void SafeStrideCopy(GlobalTensor<OUT_T> gmTensor, const LocalTensor<OUT_T> ubTensor,
-                                            uint32_t blockCount, uint32_t blockLen, uint32_t srcStride, uint64_t dstStride)
+                                          uint32_t blockCount, uint32_t blockLen, uint32_t srcStride,
+                                          uint64_t dstStride)
     {
         DataCopyExtParams dataCopyParams;
         // B*S过大时，跳写参数dataCopyParams.dstStride(uint32_t)计算结果将溢出，使用for循环拷贝代替
@@ -1583,8 +1671,7 @@ public:
             DataCopyPad(gmTensor, ubTensor, dataCopyParams);
         }
     }
-    __aicore__ inline void operator()(FaGmTensor<OUT_T, GM_FORMAT> &dstTensor,
-                                      FaUbTensor<OUT_T> &srcTensor,
+    __aicore__ inline void operator()(FaGmTensor<OUT_T, GM_FORMAT> &dstTensor, FaUbTensor<OUT_T> &srcTensor,
                                       GmCoord &gmCoord)
     {
         if constexpr (UB_FORMAT == UbFormat::GS1) {
@@ -1593,18 +1680,16 @@ public:
             if constexpr (GmLayoutParams<GM_FORMAT>::CATEGORY == FormatCategory::GM_Q_OUT_TND) {
                 s1Size = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(gmCoord.bIdx);
             } else {
-                if( offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0 ) {
+                if (offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
                     s1Size = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(gmCoord.bIdx);
                 } else {
                     s1Size = offsetCalculator.GetDimS1();
                 }
             }
-            if (s1Size != 0) {
-                uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
-                uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
-                uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
-                uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
-            }
+            uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
+            uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
+            uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
+            uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
 
             uint64_t attenOutGmbaseOffset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, 0, 0);
 
@@ -1619,10 +1704,11 @@ public:
             uint64_t ubOffset = 0;
             uint32_t blockCount = headS1;
             uint32_t blockLen = gmCoord.dDealSize * sizeof(OUT_T);
-            uint32_t srcStride = (srcTensor.colCount - gmCoord.dDealSize) / (fa_base_vector::BYTE_BLOCK / sizeof(OUT_T));
+            uint32_t srcStride =
+                (srcTensor.colCount - gmCoord.dDealSize) / (fa_base_vector::BYTE_BLOCK / sizeof(OUT_T));
             uint64_t dstStride = (offsetCalculator.GetStrideS1() - gmCoord.dDealSize) * sizeof(OUT_T); // 单位为Byte
             SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen, srcStride,
-                            dstStride);
+                           dstStride);
 
             if (gIdxEnd - gIdxStart >= 1) {
                 // 处理中间块
@@ -1631,7 +1717,7 @@ public:
                 for (uint32_t i = gIdxStart + 1; i < gIdxEnd; i++) {
                     blockCount = s1Size;
                     SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen,
-                                    srcStride, dstStride);
+                                   srcStride, dstStride);
                     gmOffset += offsetCalculator.GetStrideG();
                     ubOffset += s1Size * srcTensor.colCount;
                 }
@@ -1640,7 +1726,7 @@ public:
                 if (s1IdxEnd > 0) {
                     blockCount = s1IdxEnd;
                     SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen,
-                                    srcStride, dstStride);
+                                   srcStride, dstStride);
                 }
             }
         } else if constexpr (UB_FORMAT == UbFormat::S1G) {
@@ -1663,10 +1749,11 @@ public:
             uint64_t ubOffset = 0;
             uint32_t blockCount = headSize;
             uint32_t blockLen = gmCoord.dDealSize * sizeof(OUT_T);
-            uint32_t srcStride = (srcTensor.colCount - gmCoord.dDealSize) / (fa_base_vector::BYTE_BLOCK / sizeof(OUT_T));
+            uint32_t srcStride =
+                (srcTensor.colCount - gmCoord.dDealSize) / (fa_base_vector::BYTE_BLOCK / sizeof(OUT_T));
             uint64_t dstStride = (offsetCalculator.GetStrideG() - gmCoord.dDealSize) * sizeof(OUT_T); // 单位为Byte
             SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen, srcStride,
-                            dstStride);
+                           dstStride);
 
             if (s1IdxEnd - s1IdxStart >= 1) {
                 // 处理中间块
@@ -1675,7 +1762,7 @@ public:
                 for (uint32_t i = s1IdxStart + 1; i < s1IdxEnd; i++) {
                     blockCount = offsetCalculator.GetDimG();
                     SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen,
-                                    srcStride, dstStride);
+                                   srcStride, dstStride);
                     gmOffset += offsetCalculator.GetStrideS1();
                     ubOffset += offsetCalculator.GetDimG() * srcTensor.colCount;
                 }
@@ -1684,7 +1771,7 @@ public:
                 if (gIdxEnd > 0) {
                     blockCount = gIdxEnd;
                     SafeStrideCopy(dstTensor.gmTensor[gmOffset], srcTensor.tensor[ubOffset], blockCount, blockLen,
-                                    srcStride, dstStride);
+                                   srcStride, dstStride);
                 }
             }
         }
@@ -1702,15 +1789,13 @@ struct GmKvCoord {
 };
 
 template <typename KV_T, GmFormat GM_FORMAT, L1Format L1_FORMAT = L1Format::NZ>
-class CopyKvGmToL1
-{
+class CopyKvGmToL1 {
 public:
-    __aicore__ inline void operator()(FaL1Tensor<KV_T, L1_FORMAT> &dstTensor,
-                                      FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
+    __aicore__ inline void operator()(FaL1Tensor<KV_T, L1_FORMAT> &dstTensor, FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
                                       GmKvCoord &gmCoord)
     {
-        if constexpr (GM_FORMAT == GmFormat::BNSD || GM_FORMAT == GmFormat::BSND ||
-                      GM_FORMAT == GmFormat::NTD || GM_FORMAT == GmFormat::TND) {
+        if constexpr (GM_FORMAT == GmFormat::BNSD || GM_FORMAT == GmFormat::BSND || GM_FORMAT == GmFormat::NTD ||
+                      GM_FORMAT == GmFormat::TND) {
             ProcessContinuousOrTensorlist(dstTensor, srcTensor, gmCoord);
         } else if constexpr (GM_FORMAT == GmFormat::PA_BnBsND || GM_FORMAT == GmFormat::PA_BnNBsD ||
                              GM_FORMAT == GmFormat::PA_NZ) {
@@ -1720,8 +1805,7 @@ public:
 
 private:
     __aicore__ inline void ProcessContinuousOrTensorlist(FaL1Tensor<KV_T, L1_FORMAT> &dstTensor,
-                                                         FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
-                                                         GmKvCoord &gmCoord)
+                                                         FaGmTensor<KV_T, GM_FORMAT> &srcTensor, GmKvCoord &gmCoord)
     {
         // B*N2*GS1*D
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
@@ -1731,8 +1815,7 @@ private:
     }
 
     __aicore__ inline void ProcessPageAttention(FaL1Tensor<KV_T, L1_FORMAT> &dstTensor,
-                                                FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
-                                                GmKvCoord &gmCoord)
+                                                FaGmTensor<KV_T, GM_FORMAT> &srcTensor, GmKvCoord &gmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
         uint32_t curS2Idx = gmCoord.s2Idx;
@@ -1745,7 +1828,7 @@ private:
             // 获取需要拷贝的行数
             uint32_t copyRowCnt = offsetCalculator.GetBlockSize() - curS2Idx % offsetCalculator.GetBlockSize();
             if (copyFinishRowCnt + copyRowCnt > gmCoord.s2DealSize) {
-                copyRowCnt = gmCoord.s2DealSize - copyFinishRowCnt;  //一个block未拷满
+                copyRowCnt = gmCoord.s2DealSize - copyFinishRowCnt; // 一个block未拷满
             }
 
             // 计算offset
@@ -1757,7 +1840,7 @@ private:
                 DataCopyParams intriParams;
                 intriParams.blockCount = gmCoord.dDealSize / blockElementCnt;
                 intriParams.blockLen = copyRowCnt;
-                intriParams.dstStride =  dstTensor.rowCount - copyRowCnt;
+                intriParams.dstStride = dstTensor.rowCount - copyRowCnt;
                 intriParams.srcStride = offsetCalculator.GetBlockSize() - copyRowCnt;
                 DataCopy(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], intriParams);
             } else {
@@ -1772,12 +1855,113 @@ private:
     }
 };
 
+template <typename KV_T, GmFormat GM_FORMAT, L1Format L1_FORMAT = L1Format::NZ>
+class CopyKKropePAGmToL1 {
+public:
+    __aicore__ inline void operator()(FaL1Tensor<KV_T, L1_FORMAT> &dstTensorK,
+                                      FaL1Tensor<KV_T, L1_FORMAT> &dstTensorKrope,
+                                      FaGmTensor<KV_T, GM_FORMAT> &srcTensorK,
+                                      FaGmTensor<KV_T, GM_FORMAT> &srcTensorKrope, GmKvCoord &gmCoordK,
+                                      GmKvCoord &gmCoordKrope)
+    {
+        if constexpr (GM_FORMAT == GmFormat::PA_NZ || GM_FORMAT == GmFormat::PA_BnNBsD ||
+                      GM_FORMAT == GmFormat::PA_BnBsND) {
+            ProcessPageAttention(dstTensorK, dstTensorKrope, srcTensorK, srcTensorKrope, gmCoordK, gmCoordKrope);
+        }
+    }
+
+private:
+    __aicore__ inline uint64_t GetBlockIdx(FaGmTensor<KV_T, GM_FORMAT> &srcKTensor, uint64_t blockIdxInBatch,
+                                           uint32_t bIdx)
+    {
+        return srcKTensor.offsetCalculator.blockTableParser.GetBlockIdx(bIdx, blockIdxInBatch);
+    }
+
+    __aicore__ inline uint64_t GetOffset(FaGmTensor<KV_T, GM_FORMAT> &srcTensor, int32_t blockIdx, uint32_t n2Idx,
+                                         uint32_t s2Idx, uint32_t dIdx)
+    {
+        OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
+        uint64_t bsIdx = s2Idx % offsetCalculator.GetBlockSize();
+        uint64_t offset = 0;
+        if constexpr (GM_FORMAT == GmFormat::PA_NZ) {
+            uint32_t d1Idx = dIdx / offsetCalculator.GetD0();
+            uint32_t d0Idx = dIdx % offsetCalculator.GetD0();
+            offset = blockIdx * offsetCalculator.GetStrideBlockNum() + n2Idx * offsetCalculator.GetStrideN2() +
+                     d1Idx * offsetCalculator.GetStrideD1() + bsIdx * offsetCalculator.GetStrideBlockSize() +
+                     d0Idx * offsetCalculator.GetStrideD0();
+        } else {
+            offset = blockIdx * offsetCalculator.GetStrideBlockNum() + n2Idx * offsetCalculator.GetStrideN2() +
+                     bsIdx * offsetCalculator.GetStrideBlockSize() + dIdx * offsetCalculator.GetStrideD();
+        }
+
+        return offset;
+    }
+
+    __aicore__ inline void ProcessPageAttention(FaL1Tensor<KV_T, L1_FORMAT> &dstTensorK,
+                                                FaL1Tensor<KV_T, L1_FORMAT> &dstTensorKrope,
+                                                FaGmTensor<KV_T, GM_FORMAT> &srcTensorK,
+                                                FaGmTensor<KV_T, GM_FORMAT> &srcTensorKrope, GmKvCoord &gmCoordK,
+                                                GmKvCoord &gmCoordKrope)
+    {
+        OffsetCalculator<GM_FORMAT> &offsetCalculatorK = srcTensorK.offsetCalculator;
+        OffsetCalculator<GM_FORMAT> &offsetCalculatorKrope = srcTensorKrope.offsetCalculator;
+        uint32_t curS2Idx = gmCoordK.s2Idx;
+        uint32_t copyFinishRowCnt = 0;
+        uint32_t blockElementCnt = 32 / sizeof(KV_T);
+        if constexpr (IsSameType<KV_T, int4b_t>::value) {
+            blockElementCnt = 64; // int4b时32B可以存64个元素
+        }
+
+        while (copyFinishRowCnt < gmCoordK.s2DealSize) {
+            // 获取需要拷贝的行数
+            uint32_t copyRowCnt = offsetCalculatorK.GetBlockSize() - curS2Idx % offsetCalculatorK.GetBlockSize();
+            if (copyFinishRowCnt + copyRowCnt > gmCoordK.s2DealSize) {
+                copyRowCnt = gmCoordK.s2DealSize - copyFinishRowCnt; // 一个block未拷满
+            }
+
+            // 计算offset
+            uint64_t blockIdxInBatch = curS2Idx / offsetCalculatorK.GetBlockSize(); // 获取block table上的索引
+            uint32_t blockIdx = GetBlockIdx(srcTensorK, blockIdxInBatch, gmCoordK.bIdx);
+            uint64_t gmOffsetK = GetOffset(srcTensorK, blockIdx, gmCoordK.n2Idx, curS2Idx, gmCoordK.dIdx);
+            uint64_t gmOffsetKrope =
+                GetOffset(srcTensorKrope, blockIdx, gmCoordKrope.n2Idx, curS2Idx, gmCoordKrope.dIdx);
+            uint64_t l1Offset = copyFinishRowCnt * blockElementCnt;
+
+            // 拷贝数据
+            if constexpr (GM_FORMAT == GmFormat::PA_NZ) {
+                DataCopyParams intriParamsK;
+                intriParamsK.blockCount = gmCoordK.dDealSize / blockElementCnt;
+                intriParamsK.blockLen = copyRowCnt;
+                intriParamsK.dstStride = dstTensorK.rowCount - copyRowCnt;
+                intriParamsK.srcStride = offsetCalculatorK.GetBlockSize() - copyRowCnt;
+                DataCopy(dstTensorK.tensor[l1Offset], srcTensorK.gmTensor[gmOffsetK], intriParamsK);
+
+                DataCopyParams intriParamsKrope;
+                intriParamsKrope.blockCount = gmCoordKrope.dDealSize / blockElementCnt;
+                intriParamsKrope.blockLen = copyRowCnt;
+                intriParamsKrope.dstStride = dstTensorKrope.rowCount - copyRowCnt;
+                intriParamsKrope.srcStride = offsetCalculatorKrope.GetBlockSize() - copyRowCnt;
+                DataCopy(dstTensorKrope.tensor[l1Offset], srcTensorKrope.gmTensor[gmOffsetKrope], intriParamsKrope);
+            } else {
+                CopySingleMatrixNDToNZ(dstTensorK.tensor[l1Offset], srcTensorK.gmTensor[gmOffsetK], copyRowCnt,
+                                       gmCoordK.dDealSize, offsetCalculatorK.GetStrideBlockSize(), dstTensorK.rowCount);
+                CopySingleMatrixNDToNZ(dstTensorKrope.tensor[l1Offset], srcTensorKrope.gmTensor[gmOffsetKrope],
+                                       copyRowCnt, gmCoordKrope.dDealSize, offsetCalculatorKrope.GetStrideBlockSize(),
+                                       dstTensorKrope.rowCount);
+            }
+
+            // 更新完成拷贝的行数和s2Idx
+            copyFinishRowCnt += copyRowCnt;
+            curS2Idx += copyRowCnt;
+        }
+    }
+};
+
 template <FIA_LAYOUT LAYOUT_T>
-__aicore__ inline constexpr GmFormat GetQueryGmFormat() {
-    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) ||
-                  (LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                  (LAYOUT_T == FIA_LAYOUT::TND) ||
-                  (LAYOUT_T == FIA_LAYOUT::NTD),
+__aicore__ inline constexpr GmFormat GetQueryGmFormat()
+{
+    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) || (LAYOUT_T == FIA_LAYOUT::BNSD) || (LAYOUT_T == FIA_LAYOUT::TND) ||
+                      (LAYOUT_T == FIA_LAYOUT::NTD),
                   "Get Query GmFormat fail, LAYOUT_T is incorrect");
     if constexpr (LAYOUT_T == FIA_LAYOUT::BSH) {
         return GmFormat::BSNGD;
@@ -1791,11 +1975,11 @@ __aicore__ inline constexpr GmFormat GetQueryGmFormat() {
 }
 
 template <FIA_LAYOUT KV_LAYOUT_T, const bool PAGE_ATTENTION>
-__aicore__ inline constexpr GmFormat GetKVFormat() {
+__aicore__ inline constexpr GmFormat GetKVFormat()
+{
     if constexpr (PAGE_ATTENTION) {
-        static_assert((KV_LAYOUT_T == FIA_LAYOUT::BSH) ||
-                      (KV_LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                      (KV_LAYOUT_T == FIA_LAYOUT::NZ),
+        static_assert((KV_LAYOUT_T == FIA_LAYOUT::BSH) || (KV_LAYOUT_T == FIA_LAYOUT::BNSD) ||
+                          (KV_LAYOUT_T == FIA_LAYOUT::NZ),
                       "Get Key or Value GmFormat fail, KV_LAYOUT_T is incorrect when PageAttention");
         if constexpr (KV_LAYOUT_T == FIA_LAYOUT::BSH) {
             return GmFormat::PA_BnBsND;
@@ -1805,10 +1989,8 @@ __aicore__ inline constexpr GmFormat GetKVFormat() {
             return GmFormat::PA_NZ;
         }
     } else {
-        static_assert((KV_LAYOUT_T == FIA_LAYOUT::BSH) ||
-                      (KV_LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                      (KV_LAYOUT_T == FIA_LAYOUT::TND) ||
-                      (KV_LAYOUT_T == FIA_LAYOUT::NTD),
+        static_assert((KV_LAYOUT_T == FIA_LAYOUT::BSH) || (KV_LAYOUT_T == FIA_LAYOUT::BNSD) ||
+                          (KV_LAYOUT_T == FIA_LAYOUT::TND) || (KV_LAYOUT_T == FIA_LAYOUT::NTD),
                       "Get Key or Value GmFormat fail, KV_LAYOUT_T is incorrect when KV Continuous or TensorList");
         if constexpr (KV_LAYOUT_T == FIA_LAYOUT::BSH) {
             return GmFormat::BSND;
@@ -1823,12 +2005,11 @@ __aicore__ inline constexpr GmFormat GetKVFormat() {
 }
 
 template <FIA_LAYOUT OUT_LAYOUT_T>
-__aicore__ inline constexpr GmFormat GetOutGmFormat() {
-    static_assert((OUT_LAYOUT_T == FIA_LAYOUT::BSH) ||
-                  (OUT_LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                  (OUT_LAYOUT_T == FIA_LAYOUT::TND) ||
-                  (OUT_LAYOUT_T == FIA_LAYOUT::NTD) ||
-                  (OUT_LAYOUT_T == FIA_LAYOUT::NBSD),
+__aicore__ inline constexpr GmFormat GetOutGmFormat()
+{
+    static_assert((OUT_LAYOUT_T == FIA_LAYOUT::BSH) || (OUT_LAYOUT_T == FIA_LAYOUT::BNSD) ||
+                      (OUT_LAYOUT_T == FIA_LAYOUT::TND) || (OUT_LAYOUT_T == FIA_LAYOUT::NTD) ||
+                      (OUT_LAYOUT_T == FIA_LAYOUT::NBSD),
                   "Get OutAttention GmFormat fail, OUT_LAYOUT_T is incorrect");
     if constexpr (OUT_LAYOUT_T == FIA_LAYOUT::BSH) {
         return GmFormat::BSNGD;
@@ -1844,11 +2025,10 @@ __aicore__ inline constexpr GmFormat GetOutGmFormat() {
 }
 
 template <FIA_LAYOUT LAYOUT_T>
-__aicore__ inline constexpr UbFormat GetOutUbFormat() {
-    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) ||
-                  (LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                  (LAYOUT_T == FIA_LAYOUT::TND) ||
-                  (LAYOUT_T == FIA_LAYOUT::NTD),
+__aicore__ inline constexpr UbFormat GetOutUbFormat()
+{
+    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) || (LAYOUT_T == FIA_LAYOUT::BNSD) || (LAYOUT_T == FIA_LAYOUT::TND) ||
+                      (LAYOUT_T == FIA_LAYOUT::NTD),
                   "Get OutAttention UB GmFormat fail, LAYOUT_T is incorrect");
     if constexpr (LAYOUT_T == FIA_LAYOUT::BSH || LAYOUT_T == FIA_LAYOUT::TND) {
         return UbFormat::S1G;
@@ -1857,78 +2037,83 @@ __aicore__ inline constexpr UbFormat GetOutUbFormat() {
     }
 }
 
-// post_quant
-// ----------------------------------------------CopyPostQuantGmToUB--------------------------------
-struct PostQuantCoord {
-    uint32_t n2Idx;
-    uint32_t gIdx;
-    uint32_t dIdx;
-    uint32_t gDealSize;
-};
-
 // GM->UB
-template <typename T>
-__aicore__ inline void CopySingleMatrixNDToND(LocalTensor<T> ubTensor, const GlobalTensor<T> gmTensor, 
-                                            uint32_t blockCount, uint32_t blockLen, uint32_t srcStride, uint32_t dstStride, uint32_t rightPadding)
+/*
+ * dealRowCount: 需要拷贝的行数
+ * actDataLen: 一行需要拷贝的元素数
+ * srcRowStride: gm上两行数据起始位置之间间隔元素数
+ * dstRowStride: ub上两行数据起始位置之间间隔元素数
+ * enableLargeStride默认为false, 当srcStrideOfDataCopy超过datacopypad范围时开启
+ */
+template <typename T, bool enableLargeStride = false>
+__aicore__ inline void CopySingleMatrixNDToND(LocalTensor<T> ubTensor, const GlobalTensor<T> gmTensor,
+                                              uint32_t dealRowCount, uint32_t actDataLen, uint64_t srcRowStride,
+                                              uint64_t dstRowStride)
 {
-    if (rightPadding != 0) {
+    constexpr uint64_t UINT16_MAX_VALUE = 65535u;
+    constexpr uint64_t UINT32_MAX_VALUE = 4294967295u;
+    uint32_t blockElemNum = 32UL / sizeof(T);
+    if constexpr (IsSameType<T, int4b_t>::value) {
+        blockElemNum = blockElemNum * HALF_SIZE_DIVISOR;
+        actDataLen = actDataLen / HALF_SIZE_DIVISOR;
+        srcRowStride = srcRowStride / HALF_SIZE_DIVISOR;
+    }
+    if constexpr (enableLargeStride) {
+        uint64_t srcStrideOfDataCopyPad = (srcRowStride - actDataLen) * sizeof(T);
+        if (unlikely(srcStrideOfDataCopyPad > UINT32_MAX_VALUE)) {
+            DataCopyExtParams dataCopyParams;
+            dataCopyParams.blockCount = 1;
+            dataCopyParams.blockLen = actDataLen * sizeof(T);
+            dataCopyParams.srcStride = 0;
+            dataCopyParams.dstStride = 0;
+
+            DataCopyPadExtParams<T> dataCopyPadParams;
+            dataCopyPadParams.isPad = true;
+            dataCopyPadParams.leftPadding = 0;
+            dataCopyPadParams.rightPadding = (blockElemNum - (actDataLen % blockElemNum)) % blockElemNum;
+            dataCopyPadParams.paddingValue = 0;
+
+            for (uint32_t i = 0; i < dealRowCount; ++i) {
+                DataCopyPad(ubTensor[i * dstRowStride], gmTensor[i * srcRowStride], dataCopyParams, dataCopyPadParams);
+            }
+            return;
+        }
+    }
+    bool isPad = ((actDataLen % blockElemNum) != 0 || (srcRowStride % blockElemNum) != 0 ||
+                  (dstRowStride % blockElemNum) != 0); // 判断是否32字节对齐，确定是否走datacopypad
+    uint64_t srcStrideOfDataCopy = (srcRowStride - actDataLen) / blockElemNum;
+    // 在有pad或srcStrideOfDataCopy不符合datacopy范围时，使用datacopypad拷贝完成
+    if (unlikely(isPad || (srcStrideOfDataCopy > UINT16_MAX_VALUE))) {
         DataCopyExtParams dataCopyParams;
-        dataCopyParams.blockCount = static_cast<uint16_t>(blockCount); // 外部传入
-        dataCopyParams.blockLen = blockLen;
-        dataCopyParams.srcStride = srcStride;
-        dataCopyParams.dstStride = dstStride; // 外部传入
+        dataCopyParams.blockCount = static_cast<uint16_t>(dealRowCount); // 外部传入
+        dataCopyParams.blockLen = actDataLen * sizeof(T);
+        dataCopyParams.srcStride = (srcRowStride - actDataLen) * sizeof(T);
+        dataCopyParams.dstStride = (dstRowStride - actDataLen) / blockElemNum; // 外部传入
 
         DataCopyPadExtParams<T> dataCopyPadParams;
         dataCopyPadParams.isPad = true;
         dataCopyPadParams.leftPadding = 0;
-        dataCopyPadParams.rightPadding = rightPadding;
+        dataCopyPadParams.rightPadding = (blockElemNum - (actDataLen % blockElemNum)) % blockElemNum;
         dataCopyPadParams.paddingValue = 0;
         DataCopyPad(ubTensor, gmTensor, dataCopyParams, dataCopyPadParams);
-    } else {
+    } else { // 其他情况使用datacopy拷贝完成
         DataCopyParams repeatParams;
-        repeatParams.blockCount = static_cast<uint16_t>(blockCount);
-        repeatParams.blockLen = blockLen / 32UL;
-        repeatParams.srcStride = srcStride / 32UL;
-        repeatParams.dstStride = dstStride;
+        repeatParams.blockCount = static_cast<uint16_t>(dealRowCount);
+        repeatParams.blockLen = actDataLen / blockElemNum;
+        repeatParams.srcStride = (srcRowStride - actDataLen) / blockElemNum;
+        repeatParams.dstStride = (dstRowStride - actDataLen) / blockElemNum;
         DataCopy(ubTensor, gmTensor, repeatParams);
     }
 }
 
-template <typename POST_QUANT_T, GmFormat GM_FORMAT>
-class CopyPostQuantGmToUB {
-public:
-    __aicore__ inline void operator()(FaUbTensor<POST_QUANT_T> &dstTensor, 
-                                      FaGmTensor<POST_QUANT_T, GM_FORMAT> &srcTensor, PostQuantCoord &gmCoord)
-    {
-        ProcessPerCh(dstTensor, srcTensor, gmCoord);
-    }
-
-private:
-    __aicore__ inline void ProcessPerCh(FaUbTensor<POST_QUANT_T> &dstTensor,
-                                        FaGmTensor<POST_QUANT_T, GM_FORMAT> &srcTensor, PostQuantCoord &gmCoord)
-    {
-        OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
-        uint64_t offset = offsetCalculator.GetOffset(gmCoord.n2Idx, gmCoord.gIdx, gmCoord.dIdx);
-        uint64_t actualColumnCount = offsetCalculator.GetDimD();
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(POST_QUANT_T);
-
-        uint32_t blockCount = gmCoord.gDealSize;
-        uint32_t blockLen = actualColumnCount * sizeof(POST_QUANT_T);
-        uint32_t srcStride = 0;
-        uint32_t dstStride = (dstTensor.colCount - actualColumnCount) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - actualColumnCount) % elementNum;
-        CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[offset], blockCount, blockLen, srcStride, dstStride, rightPadding);
-    }
-};
-
-//antiquant
-// ----------------------------------------------CopyAntiquantGmToUb--------------------------------
-struct AntiqGmCoord { 
+// antiquant
+//  ----------------------------------------------CopyAntiquantGmToUb--------------------------------
+struct AntiqGmCoord {
     uint32_t bIdx = 0;
     uint32_t n2Idx = 0;
     uint32_t s2Idx = 0;
 
-    uint32_t s2DealSize = 0; //actualSingleProcessSInnerSize //实际s2长度
+    uint32_t s2DealSize = 0; // actualSingleProcessSInnerSize //实际s2长度
 };
 
 template <typename T, GmFormat GM_FORMAT>
@@ -1937,59 +2122,52 @@ public:
     __aicore__ inline void operator()(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor,
                                       AntiqGmCoord &antiqGmCoord)
     {
-        //per tensor场景在接口外部直接getvalue
-        //per channel / per token
+        // per tensor场景在接口外部直接getvalue
+        // per channel / per token
         if constexpr ((GM_FORMAT == GmFormat::ND) || (GM_FORMAT == GmFormat::BS2) || (GM_FORMAT == GmFormat::BNS2)) {
             ProcessAntiqPerChannelOrPerToken(dstTensor, srcTensor, antiqGmCoord);
         }
-        //per token + PA
-        else if constexpr ((GM_FORMAT == GmFormat::PA_BnBs) || (GM_FORMAT == GmFormat::PA_BnNBs)) { 
+        // per token + PA
+        else if constexpr ((GM_FORMAT == GmFormat::PA_BnBs) || (GM_FORMAT == GmFormat::PA_BnNBs)) {
             ProcessAntiqPA(dstTensor, srcTensor, antiqGmCoord);
         }
     }
 
 private:
     __aicore__ inline void ProcessAntiqPerChannelOrPerToken(FaUbTensor<T> &dstTensor,
-                                                            FaGmTensor<T, GM_FORMAT> &srcTensor, AntiqGmCoord &antiqGmCoord)
+                                                            FaGmTensor<T, GM_FORMAT> &srcTensor,
+                                                            AntiqGmCoord &antiqGmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
         uint64_t offset = offsetCalculator.GetOffset(antiqGmCoord.bIdx, antiqGmCoord.n2Idx, antiqGmCoord.s2Idx, 0);
-        uint32_t blockLen = 0;
-        uint32_t dstStride = 0;
-        uint32_t rightPadding = 0;
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(T);
         if constexpr (GM_FORMAT == GmFormat::ND) {
-            blockLen = offsetCalculator.GetDimD() * sizeof(T);
-            dstStride = (dstTensor.colCount - offsetCalculator.GetDimD()) / elementNum;
-            rightPadding = (dstTensor.colCount - offsetCalculator.GetDimD()) % elementNum;
+            CopySingleMatrixNDToND<T>(dstTensor.tensor, srcTensor.gmTensor[offset], 1, offsetCalculator.GetDimD(),
+                                      offsetCalculator.GetDimD(), dstTensor.colCount);
+        } else if constexpr (GM_FORMAT == GmFormat::BS2 || GM_FORMAT == GmFormat::BNS2) {
+            CopySingleMatrixNDToND<T>(dstTensor.tensor, srcTensor.gmTensor[offset], 1, antiqGmCoord.s2DealSize,
+                                      antiqGmCoord.s2DealSize, dstTensor.colCount);
         }
-        else if constexpr (GM_FORMAT == GmFormat::BS2 || GM_FORMAT == GmFormat::BNS2) {
-            blockLen = antiqGmCoord.s2DealSize * sizeof(T);
-            dstStride = (dstTensor.colCount - antiqGmCoord.s2DealSize) / elementNum;
-            rightPadding = (dstTensor.colCount - antiqGmCoord.s2DealSize) % elementNum;
-        }
-        CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[offset], 1, blockLen, 0, dstStride, rightPadding);
     }
 
-    __aicore__ inline void ProcessAntiqPA(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor, AntiqGmCoord &antiqGmCoord)
+    __aicore__ inline void ProcessAntiqPA(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor,
+                                          AntiqGmCoord &antiqGmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
 
         uint64_t dstOffset = 0;
         uint32_t copyFinishElmeCnt = 0;
         uint32_t curS2Idx = antiqGmCoord.s2Idx;
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(T); //每个块的元素数量
 
         while (copyFinishElmeCnt < antiqGmCoord.s2DealSize) {
-            uint32_t copyElemCnt = offsetCalculator.GetDimBlockSize() - curS2Idx % offsetCalculator.GetDimBlockSize(); //一次只能处理一个block
+            uint32_t copyElemCnt = offsetCalculator.GetDimBlockSize() -
+                                   curS2Idx % offsetCalculator.GetDimBlockSize(); // 一次只能处理一个block
             if (copyFinishElmeCnt + copyElemCnt > antiqGmCoord.s2DealSize) {
-                copyElemCnt = antiqGmCoord.s2DealSize - copyFinishElmeCnt; //一个block未拷满
+                copyElemCnt = antiqGmCoord.s2DealSize - copyFinishElmeCnt; // 一个block未拷满
             }
 
-            uint32_t rightPadding = elementNum - copyElemCnt % elementNum; //copyInPadParams.rightPadding = copyElemCntAilgin - copyElemCntAilgin
-
             uint64_t srcOffset = offsetCalculator.GetOffset(antiqGmCoord.bIdx, antiqGmCoord.n2Idx, curS2Idx);
-            CopySingleMatrixNDToND(dstTensor.tensor[dstOffset], srcTensor.gmTensor[srcOffset], 1, copyElemCnt * sizeof(T), 0, 0, rightPadding);
+            CopySingleMatrixNDToND<T>(dstTensor.tensor[dstOffset], srcTensor.gmTensor[srcOffset], 1, copyElemCnt,
+                                      copyElemCnt, copyElemCnt);
 
             dstOffset += copyElemCnt;
             copyFinishElmeCnt += copyElemCnt;
@@ -2000,8 +2178,7 @@ private:
 // ----------------------------------------------CopyQueryGmToUb--------------------------------
 
 template <typename T, GmFormat GM_FORMAT>
-class  CopyQueryGmToUb
-{
+class CopyQueryGmToUb {
 public:
     __aicore__ inline void operator()(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor, GmCoord &gmCoord)
     {
@@ -2009,7 +2186,7 @@ public:
             ProcessS1G(dstTensor, srcTensor, gmCoord);
         } else if constexpr (GM_FORMAT == GmFormat::BNGSD) {
             OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
-            if(offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
+            if (offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
                 ProcessGS1(dstTensor, srcTensor, gmCoord);
             } else {
                 ProcessContinuous(dstTensor, srcTensor, gmCoord);
@@ -2018,6 +2195,7 @@ public:
             ProcessGS1(dstTensor, srcTensor, gmCoord);
         }
     }
+
 private:
     __aicore__ inline void ProcessGS1(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor, GmCoord &gmCoord)
     {
@@ -2032,13 +2210,13 @@ private:
                 s1Size = offsetCalculator.GetDimS1();
             }
         }
-        if (s1Size != 0) {
-            uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
-            uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
-            uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
-            uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
-        }
-        uint64_t queryGmbaseOffset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, 0, gmCoord.dIdx);
+        uint32_t gIdxStart = gmCoord.gS1Idx / s1Size;
+        uint32_t s1IdxStart = gmCoord.gS1Idx % s1Size;
+        uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / s1Size;
+        uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % s1Size;
+
+        uint64_t queryGmbaseOffset =
+            offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, 0, gmCoord.dIdx);
 
         // 处理 首行
         uint32_t headS1 = 0;
@@ -2048,38 +2226,32 @@ private:
             headS1 = s1Size - s1IdxStart;
         }
 
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(T); //每个块的元素数量
-        uint32_t blockLen = gmCoord.dDealSize * sizeof(T);
-        uint32_t srcStride = (offsetCalculator.GetStrideS1() - gmCoord.dDealSize) * sizeof(T);
-        uint32_t dstStride = (dstTensor.colCount - gmCoord.dDealSize) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - gmCoord.dDealSize) % elementNum;
-
-        CopySingleMatrixNDToND(dstTensor.tensor,
-            srcTensor.gmTensor[queryGmbaseOffset + s1IdxStart * offsetCalculator.GetDimD()],
-            headS1, blockLen, srcStride, dstStride, rightPadding);
+        CopySingleMatrixNDToND<T>(dstTensor.tensor,
+                                  srcTensor.gmTensor[queryGmbaseOffset + s1IdxStart * offsetCalculator.GetDimD()],
+                                  headS1, gmCoord.dDealSize, offsetCalculator.GetStrideS1(), dstTensor.colCount);
 
         if (gIdxEnd - gIdxStart >= 1) {
             // 处理中间块
             uint64_t gmOffset = queryGmbaseOffset + offsetCalculator.GetStrideG();
             uint32_t ubOffset = headS1 * dstTensor.colCount;
-            // 
+            //
             for (uint32_t i = gIdxStart + 1; i < gIdxEnd; i++) {
-                CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
-                    s1Size, blockLen, srcStride, dstStride, rightPadding);
+                CopySingleMatrixNDToND<T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], s1Size,
+                                          gmCoord.dDealSize, offsetCalculator.GetStrideS1(), dstTensor.colCount);
                 gmOffset += offsetCalculator.GetStrideG();
                 ubOffset += s1Size * dstTensor.colCount;
             }
 
             // 处理尾块
             if (s1IdxEnd > 0) {
-                CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
-                    s1IdxEnd, blockLen, srcStride, dstStride, rightPadding);
+                CopySingleMatrixNDToND<T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], s1IdxEnd,
+                                          gmCoord.dDealSize, offsetCalculator.GetStrideS1(), dstTensor.colCount);
             }
         }
     }
 
-    __aicore__ inline void ProcessContinuous(FaUbTensor<T> &dstTensor,
-                                             FaGmTensor<T, GM_FORMAT> &srcTensor, GmCoord &gmCoord)
+    __aicore__ inline void ProcessContinuous(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor,
+                                             GmCoord &gmCoord)
     {
         // B*N2*GS1*D
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
@@ -2087,16 +2259,10 @@ private:
         uint32_t s1IdxStart = gmCoord.gS1Idx % offsetCalculator.GetDimS1();
 
         uint64_t offset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gIdxStart, s1IdxStart, gmCoord.dIdx);
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(T); //每个块的元素数量
-        uint32_t blockCount = gmCoord.gS1DealSize;
-        uint32_t blockLen = gmCoord.dDealSize * sizeof(T);
-        uint32_t srcStride = (offsetCalculator.GetStrideS1() - gmCoord.dDealSize) * sizeof(T);
-        uint32_t dstStride = (dstTensor.colCount - gmCoord.dDealSize) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - gmCoord.dDealSize) % elementNum;
-        CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[offset],
-            blockCount, blockLen, srcStride, dstStride, rightPadding);
+        CopySingleMatrixNDToND<T>(dstTensor.tensor, srcTensor.gmTensor[offset], gmCoord.gS1DealSize, gmCoord.dDealSize,
+                                  offsetCalculator.GetStrideS1(), dstTensor.colCount);
     }
-    
+
     __aicore__ inline void ProcessS1G(FaUbTensor<T> &dstTensor, FaGmTensor<T, GM_FORMAT> &srcTensor, GmCoord &gmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = dstTensor.offsetCalculator;
@@ -2105,7 +2271,8 @@ private:
         uint32_t s1IdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) / offsetCalculator.GetDimG();
         uint32_t gIdxEnd = (gmCoord.gS1Idx + gmCoord.gS1DealSize) % offsetCalculator.GetDimG();
 
-        uint64_t queryGmbaseOffset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, 0, s1IdxStart, gmCoord.dIdx);
+        uint64_t queryGmbaseOffset =
+            offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, 0, s1IdxStart, gmCoord.dIdx);
         // 处理第一个g
         uint32_t headSize = 0;
         if (s1IdxStart == s1IdxEnd) {
@@ -2113,32 +2280,27 @@ private:
         } else {
             headSize = offsetCalculator.GetDimG() - gIdxStart;
         }
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(T); //每个块的元素数量
-        uint32_t blockLen = gmCoord.dDealSize * sizeof(T);
-        uint32_t srcStride = (offsetCalculator.GetStrideG() - gmCoord.dDealSize) * sizeof(T);
-        uint32_t dstStride = (dstTensor.colCount - gmCoord.dDealSize) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - gmCoord.dDealSize) % elementNum;
-        
-        CopySingleMatrixNDToND(dstTensor.tensor,
-            srcTensor.gmTensor[queryGmbaseOffset + gIdxStart * offsetCalculator.GetDimD()],
-            headSize, blockLen, srcStride, dstStride, rightPadding);
+
+        CopySingleMatrixNDToND<T>(dstTensor.tensor,
+                                  srcTensor.gmTensor[queryGmbaseOffset + gIdxStart * offsetCalculator.GetDimD()],
+                                  headSize, gmCoord.dDealSize, offsetCalculator.GetStrideG(), dstTensor.colCount);
 
         if (s1IdxEnd - s1IdxStart >= 1) {
             uint64_t gmOffset = queryGmbaseOffset + offsetCalculator.GetStrideS1();
             uint32_t ubOffset = headSize * dstTensor.colCount;
             // 处理中间块
             for (uint32_t i = s1IdxStart + 1; i < s1IdxEnd; i++) {
-                uint32_t blockCount = offsetCalculator.GetDimG();
-                CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
-                    blockCount, blockLen, srcStride, dstStride, rightPadding);
+                CopySingleMatrixNDToND<T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
+                                          offsetCalculator.GetDimG(), gmCoord.dDealSize, offsetCalculator.GetStrideG(),
+                                          dstTensor.colCount);
                 gmOffset += offsetCalculator.GetStrideS1();
                 ubOffset += offsetCalculator.GetDimG() * dstTensor.colCount;
             }
 
             // 处理尾块
             if (gIdxEnd > 0) {
-                CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
-                    gIdxEnd, blockLen, srcStride, dstStride, rightPadding);
+                CopySingleMatrixNDToND<T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], gIdxEnd,
+                                          gmCoord.dDealSize, offsetCalculator.GetStrideG(), dstTensor.colCount);
             }
         }
     }
@@ -2146,63 +2308,45 @@ private:
 
 // ----------------------------------------------CopyKvGmToUb--------------------------------
 template <typename KV_T, GmFormat GM_FORMAT>
-class  CopyKvGmToUb
-{
+class CopyKvGmToUb {
 public:
-    __aicore__ inline void operator()(FaUbTensor<KV_T> &dstTensor,
-                                      FaGmTensor<KV_T, GM_FORMAT> &srcTensor, GmCoord &gmCoord)
+    __aicore__ inline void operator()(FaUbTensor<KV_T> &dstTensor, FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
+                                      GmCoord &gmCoord)
     {
-        if constexpr (GM_FORMAT == GmFormat::BNSD || GM_FORMAT == GmFormat::BSND ||
-                      GM_FORMAT == GmFormat::NTD || GM_FORMAT == GmFormat::TND) {
+        if constexpr (GM_FORMAT == GmFormat::BNSD || GM_FORMAT == GmFormat::BSND || GM_FORMAT == GmFormat::NTD ||
+                      GM_FORMAT == GmFormat::TND) {
             ProcessContinuousOrTensorlist(dstTensor, srcTensor, gmCoord);
         } else if constexpr (GM_FORMAT == GmFormat::PA_BnBsND || GM_FORMAT == GmFormat::PA_BnNBsD ||
                              GM_FORMAT == GmFormat::PA_NZ) {
             ProcessPageAttention(dstTensor, srcTensor, gmCoord);
         }
     }
+
 private:
     __aicore__ inline void ProcessContinuousOrTensorlist(FaUbTensor<KV_T> &dstTensor,
                                                          FaGmTensor<KV_T, GM_FORMAT> &srcTensor, GmKvCoord &gmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
         uint64_t offset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, gmCoord.s2Idx, gmCoord.dIdx);
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK;
-        uint32_t blockLen = gmCoord.dDealSize;
-        uint32_t srcStride = (offsetCalculator.GetStrideS2() - gmCoord.dDealSize);
-        if constexpr (IsSameType<KV_T, int4b_t>::value) {
-            elementNum = elementNum * HALF_SIZE_DIVISOR;
-            blockLen = blockLen / HALF_SIZE_DIVISOR;
-            srcStride = srcStride / HALF_SIZE_DIVISOR;
-        } else {
-            elementNum = elementNum / sizeof(KV_T);
-            blockLen = blockLen * sizeof(KV_T); // 列数，单位byte
-            srcStride = srcStride * sizeof(KV_T);
-        }
-
-        uint32_t blockCount = gmCoord.s2DealSize; // 行数
-        uint32_t dstStride = (dstTensor.colCount - gmCoord.dDealSize) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - gmCoord.dDealSize) % elementNum;
-        
-        CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[offset], blockCount, blockLen, srcStride, dstStride, rightPadding);
+        CopySingleMatrixNDToND<KV_T>(dstTensor.tensor, srcTensor.gmTensor[offset], gmCoord.s2DealSize,
+                                     offsetCalculator.GetStrideS2(), gmCoord.dDealSize, dstTensor.colCount);
     }
 
-    __aicore__ inline void ProcessPageAttention(FaUbTensor<KV_T> &dstTensor,
-                                                FaGmTensor<KV_T, GM_FORMAT> &srcTensor, GmKvCoord &gmCoord)
+    __aicore__ inline void ProcessPageAttention(FaUbTensor<KV_T> &dstTensor, FaGmTensor<KV_T, GM_FORMAT> &srcTensor,
+                                                GmKvCoord &gmCoord)
     {
         OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
         uint32_t curS2Idx = gmCoord.s2Idx;
         uint32_t copyFinishRowCnt = 0;
-        uint32_t blockElementCnt = fa_base_vector::BYTE_BLOCK / sizeof(KV_T); 
-        if constexpr (IsSameType<KV_T, int4b_t>::value) { // FP4（E2M1\E1M2）
-            blockElementCnt = 64; // fp4时32B可以存64个元素
-        }
+        uint32_t blockElementCnt = fa_base_vector::BYTE_BLOCK / sizeof(KV_T);
 
         if constexpr (GM_FORMAT == GmFormat::PA_NZ) {
             while (copyFinishRowCnt < gmCoord.s2DealSize) {
                 // 获取需要拷贝的行数
                 uint32_t copyRowCnt = offsetCalculator.GetBlockSize() - curS2Idx % offsetCalculator.GetBlockSize();
                 if (copyFinishRowCnt + copyRowCnt > gmCoord.s2DealSize) {
-                    copyRowCnt = gmCoord.s2DealSize - copyFinishRowCnt;  //block table中当前batch表项的尾块，一个block未拷满
+                    copyRowCnt =
+                        gmCoord.s2DealSize - copyFinishRowCnt; // block table中当前batch表项的尾块，一个block未拷满
                 }
 
                 // 计算offset
@@ -2210,12 +2354,12 @@ private:
                 uint64_t l1Offset = copyFinishRowCnt * blockElementCnt;
 
                 // 拷贝数据
-                //DataCopy
+                // DataCopy
                 DataCopyParams repeatParams;
-                repeatParams.blockCount = gmCoord.dDealSize / blockElementCnt; //D可切出多少个32B
-                repeatParams.blockLen = copyRowCnt; //单位32B
-                repeatParams.srcStride = offsetCalculator.GetBlockSize() - copyRowCnt; //单位32B
-                repeatParams.dstStride = dstTensor.rowCount - copyRowCnt; //单位32B
+                repeatParams.blockCount = gmCoord.dDealSize / blockElementCnt;         // D可切出多少个32B
+                repeatParams.blockLen = copyRowCnt;                                    // 单位32B
+                repeatParams.srcStride = offsetCalculator.GetBlockSize() - copyRowCnt; // 单位32B
+                repeatParams.dstStride = dstTensor.rowCount - copyRowCnt;              // 单位32B
                 DataCopy(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], repeatParams);
 
                 // 更新完成拷贝的行数和s2Idx
@@ -2223,32 +2367,22 @@ private:
                 curS2Idx += copyRowCnt;
             }
         } else { // BBH BNBD
-            uint32_t blockLen =  gmCoord.dDealSize * sizeof(KV_T); //单位B
-            uint32_t srcStride = (offsetCalculator.GetStrideBlockSize() - gmCoord.dDealSize) * sizeof(KV_T); //单位B
-
-            if constexpr (IsSameType<KV_T, int4b_t>::value) { // FP4（E2M1\E1M2）
-                blockLen = gmCoord.dDealSize / HALF_SIZE_DIVISOR;
-                srcStride = (offsetCalculator.GetStrideBlockSize() - gmCoord.dDealSize) / HALF_SIZE_DIVISOR;
-            }
-
             while (copyFinishRowCnt < gmCoord.s2DealSize) {
                 // 获取需要拷贝的行数
                 uint32_t copyRowCnt = offsetCalculator.GetBlockSize() - curS2Idx % offsetCalculator.GetBlockSize();
                 if (copyFinishRowCnt + copyRowCnt > gmCoord.s2DealSize) {
-                    copyRowCnt = gmCoord.s2DealSize - copyFinishRowCnt;  //block table中当前batch表项的尾块，一个block未拷满
+                    copyRowCnt =
+                        gmCoord.s2DealSize - copyFinishRowCnt; // block table中当前batch表项的尾块，一个block未拷满
                 }
 
                 // 计算offset
                 uint64_t gmOffset = offsetCalculator.GetOffset(gmCoord.bIdx, gmCoord.n2Idx, curS2Idx, gmCoord.dIdx);
                 uint64_t l1Offset = copyFinishRowCnt * blockElementCnt;
 
-                uint32_t blockCount = copyRowCnt; 
-                
-                uint32_t dstStride = (dstTensor.rowCount - gmCoord.dDealSize) / blockElementCnt; //单位32B
-                uint32_t rightPadding = blockElementCnt - gmCoord.dDealSize % blockElementCnt; 
-
-                //DataCopyPad
-                CopySingleMatrixNDToND(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], blockCount, blockLen, srcStride, dstStride, rightPadding);
+                // DataCopyPad
+                CopySingleMatrixNDToND<KV_T>(dstTensor.tensor[l1Offset], srcTensor.gmTensor[gmOffset], copyRowCnt,
+                                             gmCoord.dDealSize, offsetCalculator.GetStrideBlockSize(),
+                                             dstTensor.rowCount);
 
                 // 更新完成拷贝的行数和s2Idx
                 copyFinishRowCnt += copyRowCnt;
@@ -2260,12 +2394,14 @@ private:
 
 // ---------------------------------------------CopyPSEGmToUb--------------------------------------
 struct GmPseCoord {
-    uint32_t bIdx;
-    uint32_t n2Idx;
-    uint32_t gS1Idx;
-    uint32_t s2Idx;
-    uint32_t gS1DealSize;
-    uint32_t s2DealSize;
+    uint32_t bIdx = 0;
+    uint32_t n2Idx = 0;
+    uint32_t gS1Idx = 0;
+    uint32_t s2Idx = 0;
+    uint32_t gS1DealSize = 0;
+    uint32_t s2DealSize = 0;
+    uint64_t s1LeftPaddingSize = 0;
+    uint64_t s2LeftPaddingSize = 0;
 };
 
 // 对齐暂不考虑TND
@@ -2273,33 +2409,44 @@ template <typename PSE_T, GmFormat GM_FORMAT, UbFormat UB_FORMAT>
 class CopyPSEGmToUb {
 public:
     __aicore__ inline void operator()(FaUbTensor<PSE_T> &dstTensor, FaGmTensor<PSE_T, GM_FORMAT> &srcTensor,
-                                      GmPseCoord &gmPseCoord)
+                                      GmPseCoord &gmPseCoord,
+                                      bool qsEqualOne = false) // qsEqualOne用于适配qs = 1时，pseshifts1 > qs的场景
     {
-        uint32_t elementNum = fa_base_vector::BYTE_BLOCK / sizeof(PSE_T);
-        uint32_t blockLen = gmPseCoord.s2DealSize * sizeof(PSE_T);
-        uint32_t dstStride = (dstTensor.colCount - gmPseCoord.s2DealSize) / elementNum;
-        uint32_t rightPadding = (dstTensor.colCount - gmPseCoord.s2DealSize) % elementNum;
         if constexpr (UB_FORMAT == UbFormat::GS1) {
             // 连续，单次拷贝
             OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
-            uint32_t gIdxStart = gmPseCoord.gS1Idx / offsetCalculator.GetDimS1();
-            uint32_t s1IdxStart = gmPseCoord.gS1Idx % offsetCalculator.GetDimS1();
-            uint64_t offset =
-                offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, gIdxStart, s1IdxStart, gmPseCoord.s2Idx);
+            uint64_t s1Size = 0;
+            if (offsetCalculator.actualSeqLensQParser.GetActualLenDims() != 0) {
+                s1Size = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(gmPseCoord.bIdx);
+            } else if (qsEqualOne) {
+                s1Size = 1U;
+            } else {
+                s1Size = offsetCalculator.GetDimS1();
+            }
+            uint32_t gIdxStart = gmPseCoord.gS1Idx / s1Size;
+            uint32_t s1IdxStart = gmPseCoord.gS1Idx % s1Size;
+            uint64_t pseOffset = offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, gIdxStart,
+                                                            gmPseCoord.s1LeftPaddingSize + s1IdxStart,
+                                                            gmPseCoord.s2LeftPaddingSize + gmPseCoord.s2Idx);
             // 统一的接口
-            uint32_t blockCount = gmPseCoord.gS1DealSize;
-            uint32_t srcStride = (offsetCalculator.GetStrideS1() - gmPseCoord.s2DealSize) * sizeof(PSE_T);
-            CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[offset], blockCount, blockLen, srcStride,
-                                   dstStride, rightPadding);
+            if (qsEqualOne) {
+                CopySingleMatrixNDToND<PSE_T>(dstTensor.tensor, srcTensor.gmTensor[pseOffset], gmPseCoord.gS1DealSize,
+                                              gmPseCoord.s2DealSize, offsetCalculator.GetStrideG(), dstTensor.colCount);
+            } else {
+                CopySingleMatrixNDToND<PSE_T>(dstTensor.tensor, srcTensor.gmTensor[pseOffset], gmPseCoord.gS1DealSize,
+                                              gmPseCoord.s2DealSize, offsetCalculator.GetStrideS1(),
+                                              dstTensor.colCount);
+            }
         } else if constexpr (UB_FORMAT == UbFormat::S1G) {
             // 不连续，需要分3次拷贝
-            OffsetCalculator<GM_FORMAT> &offsetCalculator = dstTensor.offsetCalculator;
+            OffsetCalculator<GM_FORMAT> &offsetCalculator = srcTensor.offsetCalculator;
             uint32_t s1IdxStart = gmPseCoord.gS1Idx / offsetCalculator.GetDimG();
             uint32_t gIdxStart = gmPseCoord.gS1Idx % offsetCalculator.GetDimG();
             uint32_t s1IdxEnd = (gmPseCoord.gS1Idx + gmPseCoord.gS1DealSize) / offsetCalculator.GetDimG();
             uint32_t gIdxEnd = (gmPseCoord.gS1Idx + gmPseCoord.gS1DealSize) % offsetCalculator.GetDimG();
-            uint64_t gmOffset = offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, gIdxStart, s1IdxStart,
-                                                         gmPseCoord.s2Idx); // GM上为GS1
+            uint64_t gmOffset = offsetCalculator.GetOffset(
+                gmPseCoord.bIdx, gmPseCoord.n2Idx, gIdxStart, gmPseCoord.s1LeftPaddingSize + s1IdxStart,
+                gmPseCoord.s2LeftPaddingSize + gmPseCoord.s2Idx); // GM上为GS1
 
             // 处理第一个S
             uint32_t headSize = 0;
@@ -2309,30 +2456,56 @@ public:
                 headSize = offsetCalculator.GetDimG() - gIdxStart;
             }
 
-            uint32_t srcStride = (offsetCalculator.GetStrideG() - gmPseCoord.s2DealSize) * sizeof(PSE_T);
-            CopySingleMatrixNDToND(dstTensor.tensor, srcTensor.gmTensor[gmOffset], headSize, blockLen, srcStride,
-                                   dstStride, rightPadding);
+            CopySingleMatrixNDToND<PSE_T>(dstTensor.tensor, srcTensor.gmTensor[gmOffset], headSize,
+                                          gmPseCoord.s2DealSize, offsetCalculator.GetStrideG(), dstTensor.colCount);
             if (s1IdxEnd - s1IdxStart >= 1) {
-                uint64_t ubOffset = ((uint64_t)headSize) * ((uint64_t)srcTensor.colCount);
+                uint64_t ubOffset = ((uint64_t)headSize) * ((uint64_t)dstTensor.colCount);
+                // 处理中间块
+                gmOffset = offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, 0,
+                                                      gmPseCoord.s1LeftPaddingSize + s1IdxStart + 1,
+                                                      gmPseCoord.s2LeftPaddingSize + gmPseCoord.s2Idx); // GM上为GS1
                 // 处理中间块
                 for (uint32_t i = s1IdxStart + 1; i < s1IdxEnd; i++) {
-                    gmOffset = offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, 0, i, gmPseCoord.s2Idx); // GM上为GS1
-                    CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], offsetCalculator.GetDimG(),
-                                           blockLen, srcStride, dstStride, rightPadding);
+                    CopySingleMatrixNDToND<PSE_T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset],
+                                                  offsetCalculator.GetDimG(), gmPseCoord.s2DealSize,
+                                                  offsetCalculator.GetStrideG(), dstTensor.colCount);
                     ubOffset += offsetCalculator.GetDimG() * dstTensor.colCount;
+                    gmOffset += offsetCalculator.GetStrideS1();
                 }
 
                 // 处理尾块
                 if (gIdxEnd > 0) {
-                    gmOffset = offsetCalculator.GetOffset(gmPseCoord.bIdx, gmPseCoord.n2Idx, 0, s1IdxEnd, gmPseCoord.s2Idx);
-                    CopySingleMatrixNDToND(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], gIdxEnd,
-                                           blockLen, srcStride, dstStride, rightPadding);
+                    CopySingleMatrixNDToND<PSE_T>(dstTensor.tensor[ubOffset], srcTensor.gmTensor[gmOffset], gIdxEnd,
+                                                  gmPseCoord.s2DealSize, offsetCalculator.GetStrideG(),
+                                                  dstTensor.colCount);
                 }
             }
         }
     }
 };
 
+template <FIA_LAYOUT LAYOUT_T>
+__aicore__ inline constexpr bool IsSupportPse()
+{
+    if constexpr (LAYOUT_T == FIA_LAYOUT::BNSD || LAYOUT_T == FIA_LAYOUT::BSH) {
+        return true;
+    } else {
+        return false;
+    }
+}
+
+template <FIA_LAYOUT LAYOUT_T>
+__aicore__ inline constexpr UbFormat GetPseUbFormat()
+{
+    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) || (LAYOUT_T == FIA_LAYOUT::BNSD) || (LAYOUT_T == FIA_LAYOUT::TND) ||
+                      (LAYOUT_T == FIA_LAYOUT::NTD),
+                  "Get PSE UbFormat fail, LAYOUT_T is incorrect");
+    if constexpr (LAYOUT_T == FIA_LAYOUT::BNSD || LAYOUT_T == FIA_LAYOUT::NTD) {
+        return UbFormat::GS1;
+    } else {
+        return UbFormat::S1G;
+    }
+}
 // --------------CopyAttentionMask----------------------------------------------------------------
 enum SparseMode : uint8_t {
     DEFAULT_MASK = 0,
@@ -2371,8 +2544,9 @@ __aicore__ inline uint64_t ComputeAttenMaskOffsetCompress(MaskCopyInfo &info)
 {
     int64_t nextToken = 0; // sparse2 本身原点就是左上角
     if (info.sparseMode == RIGHT_DOWN_CAUSAL) {
-        nextToken = static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size); // 统一以左上角为原点计算token
-    } else if (info.sparseMode == BAND) { // 4
+        nextToken =
+            static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size); // 统一以左上角为原点计算token
+    } else if (info.sparseMode == BAND) {                                          // 4
         nextToken = info.nextToken + static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size);
     }
 
@@ -2382,21 +2556,24 @@ __aicore__ inline uint64_t ComputeAttenMaskOffsetCompress(MaskCopyInfo &info)
     if (delta < 0) {
         offset = (-delta) < static_cast<int64_t>(info.gs1dealNum) ? (-delta) : info.gs1dealNum; // min (-delta, s1Size)
     } else {
-        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) * info.attenMaskStride; // min(delta, s2inner)
+        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) *
+                 info.attenMaskStride; // min(delta, s2inner)
     }
     return offset;
 }
 
 __aicore__ inline uint64_t ComputeAttenMaskOffsetCompressPre(MaskCopyInfo &info)
 {
-    int64_t preToken = info.preToken + static_cast<int64_t>(info.s1Size) - static_cast<int64_t>(info.s2Size); // 统一以左上角为原点计算token
+    int64_t preToken = info.preToken + static_cast<int64_t>(info.s1Size) -
+                       static_cast<int64_t>(info.s2Size); // 统一以左上角为原点计算token
     int64_t delta = -preToken + static_cast<int64_t>(info.s1StartIdx) - static_cast<int64_t>(info.s2StartIdx) - 1;
     uint64_t offset = 0;
     uint32_t attenMaskSizeAlign = Align(info.s2dealNum, 32U);
     if (delta < 0) {
         offset = (-delta) < static_cast<int64_t>(info.gs1dealNum) ? (-delta) : info.gs1dealNum; // min (-delta, s1Size)
     } else {
-        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) * info.attenMaskStride; // min(delta, s2inner)
+        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) *
+                 info.attenMaskStride; // min(delta, s2inner)
     }
     return offset;
 }
@@ -2430,10 +2607,11 @@ __aicore__ inline void CopyAttentionMask(FaUbTensor<T> &attenMaskUb, GlobalTenso
 }
 
 // ----------------------------------------------Copy LSE UB To Gm--------------------------------
-template <typename T>
+template <typename T, ActualSeqLensMode Q_MODE>
 __aicore__ inline void DataCopySoftmaxLseBSND(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc,
-                                                 uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount, 
-                                                 const ConstInfo &constInfo)
+                                              uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount,
+                                              const ConstInfo &constInfo, ActualSeqLensParser<Q_MODE> qActSeqLensParser,
+                                              uint64_t bIdx)
 {
     uint32_t startS1Idx = mOffset / constInfo.gSize;
     uint32_t startGIdx = mOffset % constInfo.gSize;
@@ -2442,13 +2620,17 @@ __aicore__ inline void DataCopySoftmaxLseBSND(GlobalTensor<float> softmaxLseGm, 
     uint64_t outOffset = 0;
     uint64_t ubOffset = 0;
     uint32_t curDealRowCount = 0;
+    uint64_t s1LeftPaddingSize = 0;
+    if (constInfo.isQHasLeftPadding) {
+        s1LeftPaddingSize =
+            constInfo.qSeqSize - constInfo.qLeftPaddingSize - qActSeqLensParser.GetActualSeqLength(bIdx);
+    }
 
     for (uint32_t s1Idx = startS1Idx; s1Idx <= endS1Idx; s1Idx++) {
-        outOffset = bN2Offset + startGIdx * constInfo.qSeqSize + s1Idx;
+        outOffset = bN2Offset + startGIdx * constInfo.qSeqSize + s1Idx + s1LeftPaddingSize;
         if (s1Idx != endS1Idx) {
-            curDealRowCount =  constInfo.gSize - startGIdx;
-        }
-        else {
+            curDealRowCount = constInfo.gSize - startGIdx;
+        } else {
             curDealRowCount = endGIdx + 1 - startGIdx;
         }
         DataCopyExtParams dataCopyParams;
@@ -2464,13 +2646,18 @@ __aicore__ inline void DataCopySoftmaxLseBSND(GlobalTensor<float> softmaxLseGm, 
 
 template <typename T, ActualSeqLensMode Q_MODE>
 __aicore__ inline void DataCopySoftmaxLseBNSD(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc,
-                                            uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount,
-                                            const ConstInfo &constInfo,
-                                            ActualSeqLensParser<Q_MODE> qActSeqLensParser, uint64_t bIdx)
+                                              uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount,
+                                              const ConstInfo &constInfo, ActualSeqLensParser<Q_MODE> qActSeqLensParser,
+                                              uint64_t bIdx)
 {
     uint64_t gOffset = mOffset / qActSeqLensParser.GetActualSeqLength(bIdx) * constInfo.qSeqSize;
     uint64_t seqOffset = mOffset % qActSeqLensParser.GetActualSeqLength(bIdx);
-    uint64_t outOffset = bN2Offset + gOffset + seqOffset;
+    uint64_t s1LeftPaddingSize = 0;
+    if (constInfo.isQHasLeftPadding) {
+        s1LeftPaddingSize =
+            constInfo.qSeqSize - constInfo.qLeftPaddingSize - qActSeqLensParser.GetActualSeqLength(bIdx);
+    }
+    uint64_t outOffset = bN2Offset + gOffset + seqOffset + s1LeftPaddingSize;
     uint64_t ubOffset = 0;
     // dealCount ≤ 当前actQs剩余部分，则直接搬运全部dealCount
     if ((qActSeqLensParser.GetActualSeqLength(bIdx) - seqOffset) >= dealCount) {
@@ -2518,9 +2705,9 @@ __aicore__ inline void DataCopySoftmaxLseBNSD(GlobalTensor<float> softmaxLseGm, 
 }
 
 template <typename T>
-__aicore__ inline void DataCopySoftmaxLseTND(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc, 
-                                                uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount, 
-                                                const ConstInfo &constInfo)
+__aicore__ inline void DataCopySoftmaxLseTND(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc,
+                                             uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount,
+                                             const ConstInfo &constInfo)
 {
     uint32_t startS1Idx = mOffset / constInfo.gSize;
     uint32_t startGIdx = mOffset % constInfo.gSize;
@@ -2533,9 +2720,8 @@ __aicore__ inline void DataCopySoftmaxLseTND(GlobalTensor<float> softmaxLseGm, L
     for (uint32_t s1Idx = startS1Idx; s1Idx <= endS1Idx; s1Idx++) {
         outOffset = bN2Offset + s1Idx * constInfo.kvHeadNum * constInfo.gSize + startGIdx;
         if (s1Idx != endS1Idx) {
-            curDealRowCount =  constInfo.gSize - startGIdx;
-        }
-        else {
+            curDealRowCount = constInfo.gSize - startGIdx;
+        } else {
             curDealRowCount = endGIdx + 1 - startGIdx;
         }
         DataCopyExtParams dataCopyParams;
@@ -2550,9 +2736,9 @@ __aicore__ inline void DataCopySoftmaxLseTND(GlobalTensor<float> softmaxLseGm, L
 }
 
 template <typename T>
-__aicore__ inline void DataCopySoftmaxLseNTD(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc, 
-                                                uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount, 
-                                                const ConstInfo &constInfo, uint32_t s1Size)
+__aicore__ inline void DataCopySoftmaxLseNTD(GlobalTensor<float> softmaxLseGm, LocalTensor<T> lseSrc,
+                                             uint64_t bN2Offset, uint32_t mOffset, uint32_t dealCount,
+                                             const ConstInfo &constInfo, uint32_t s1Size)
 {
     uint32_t startS1Idx = mOffset % s1Size;
     uint32_t startGIdx = mOffset / s1Size;
@@ -2565,9 +2751,8 @@ __aicore__ inline void DataCopySoftmaxLseNTD(GlobalTensor<float> softmaxLseGm, L
     for (uint32_t gIdx = startGIdx; gIdx <= endGIdx; gIdx++) {
         outOffset = bN2Offset + startS1Idx * constInfo.kvHeadNum * constInfo.gSize + gIdx;
         if (gIdx != endGIdx) {
-            curDealRowCount =  s1Size - startS1Idx;
-        }
-        else {
+            curDealRowCount = s1Size - startS1Idx;
+        } else {
             curDealRowCount = endS1Idx + 1 - startS1Idx;
         }
         DataCopyExtParams dataCopyParams;
@@ -2584,36 +2769,36 @@ __aicore__ inline void DataCopySoftmaxLseNTD(GlobalTensor<float> softmaxLseGm, L
 // ---------------------------------------Set attention Gm To Zero--------------------------------
 template <GmFormat FORMAT, typename OUT_T>
 __aicore__ inline void DealActSeqLenIsZero(uint32_t bIdx, uint32_t n2Idx, OffsetCalculator<FORMAT> &offsetCalculator,
-                                           GlobalTensor<OUT_T>& attentionOutGm)
-{  
+                                           GlobalTensor<OUT_T> &attentionOutGm)
+{
     if constexpr (FORMAT == GmFormat::TNGD) {
         uint32_t s1Count = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(bIdx);
         for (int s1Idx = 0; s1Idx < s1Count; s1Idx++) {
             uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, 0, s1Idx, 0);
-            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], offsetCalculator.GetStrideG(), 0);
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], offsetCalculator.GetStrideN2(), 0);
         }
-    }  else if constexpr (FORMAT == GmFormat::NGTD) {
+    } else if constexpr (FORMAT == GmFormat::NGTD) {
         uint32_t s1Count = offsetCalculator.actualSeqLensQParser.GetActualSeqLength(bIdx);
         uint32_t gSize = offsetCalculator.GetDimG();
         for (int gIdx = 0; gIdx < gSize; gIdx++) {
             uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, gIdx, 0, 0);
-            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], s1Count * offsetCalculator.GetStrideD(), 0);
+            matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], s1Count * offsetCalculator.GetDimD(), 0);
         }
-    }  else if constexpr (FORMAT == GmFormat::BNGSD) {
-        uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, 0, 0, 0); 
+    } else if constexpr (FORMAT == GmFormat::BNGSD) {
+        uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, 0, 0, 0);
         matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], offsetCalculator.GetStrideN2(), 0);
-    }  else if constexpr (FORMAT == GmFormat::BSNGD) {
+    } else if constexpr (FORMAT == GmFormat::BSNGD) {
         uint32_t s1Size = offsetCalculator.GetDimS1();
         for (int s1Idx = 0; s1Idx < s1Size; s1Idx++) {
-            uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, 0, s1Idx, 0);  
+            uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, 0, s1Idx, 0);
             matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], offsetCalculator.GetStrideN2(), 0);
         }
-    }  else if constexpr (FORMAT == GmFormat::NGBSD) {
+    } else if constexpr (FORMAT == GmFormat::NGBSD) {
         uint32_t gSize = offsetCalculator.GetDimG();
         for (int gIdx = 0; gIdx < gSize; gIdx++) {
-            uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, gIdx, 0, 0);  
+            uint64_t attenOutOffset = offsetCalculator.GetOffset(bIdx, n2Idx, gIdx, 0, 0);
             matmul::InitOutput<OUT_T>(attentionOutGm[attenOutOffset], offsetCalculator.GetStrideB(), 0);
         }
-    } 
+    }
 }
 #endif

@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file ifa_public_define.h
@@ -15,7 +15,12 @@
 #ifndef FIA_PUBLIC_DEFINE_H
 #define FIA_PUBLIC_DEFINE_H
 
+#if ASC_DEVKIT_MAJOR >= 9
+#include "kernel_vec_intf.h"
+#include "kernel_cube_intf.h"
+#else
 #include "kernel_operator.h"
+#endif
 #include "lib/matmul_intf.h"
 #include "lib/matrix/matmul/tiling.h"
 
@@ -37,8 +42,7 @@ constexpr SoftmaxConfig FIA_SOFTMAX_FLASHV2_CFG = {false};
 // 将isCheckTiling设置为false, 输入输出的max&sum&exp的shape为(m, 1)
 constexpr SoftmaxConfig FIA_SOFTMAX_FLASHV2_CFG_WITHOUT_BRC = {false, 0, 0, SoftmaxMode::SOFTMAX_OUTPUT_WITHOUT_BRC};
 
-enum class FIA_LAYOUT : uint32_t
-{
+enum class FIA_LAYOUT : uint32_t {
     BSH = 0,
     BSND = 0,
     BNSD = 1,
@@ -112,6 +116,9 @@ struct RunInfo {
     int64_t preTokensPerBatch = 0;
     int64_t nextTokensPerBatch = 0;
     uint64_t accumTmpOutNum = 0;
+
+    uint64_t qPaddingBeginOffset = 0;
+    uint64_t kvPaddingBeginOffset = 0;
 };
 
 struct ConstInfo {
@@ -132,7 +139,6 @@ struct ConstInfo {
     static constexpr float FLOAT_ZERO = 0;
     static constexpr float FLOAT_MAX = 3.402823466e+38F;
     static constexpr float FLOAT_INF = 3e+99;
-
     // 整个AICORE的任务信息, 左闭右开区间[ (bN2Start, gS1Start, s2Start), (bN2End, gS1End, s2End) )
     uint32_t bN2Start = 0U;
     uint32_t gS1Start = 0U;
@@ -140,8 +146,6 @@ struct ConstInfo {
     uint32_t bN2End = 0U;
     uint32_t gS1End = 0U;
     uint32_t s2End = 0U;
-    bool headS2Split = false;
-    bool tailS2Split = false;
 
     // preLoad的总次数
     uint32_t preLoadNum = 0U;
@@ -165,39 +169,59 @@ struct ConstInfo {
     uint64_t headDim = 0;
     uint64_t headDimRope = 0;
     uint64_t headDimAlign = 0;
-    uint64_t kvSeqSize = 0ULL;        // kv最大S长度
-    uint64_t qSeqSize = 1ULL;         // q最大S长度
+    uint64_t kvSeqSize = 0ULL; // kv最大S长度
+    uint64_t qSeqSize = 1ULL;  // q最大S长度
+    int64_t preToken = 0;
+    int64_t nextToken = 0;
+    uint64_t systemPrefixMaxLen = 0;
+    uint64_t attenMaskBatchStride = 0ULL;
+    uint64_t qLeftPaddingSize = 0;
+    uint64_t kvLeftPaddingSize = 0;
     uint32_t kvCacheBlockSize = 0;    // PA场景的block size
     uint32_t maxBlockNumPerBatch = 0; // PA场景的最大单batch block number
     uint32_t splitKVNum = 0U;         // S2核间切分的切分份数
     FIA_LAYOUT outputLayout;          // 输出的Transpose格式
+    uint32_t systemPrefixLen = 0;
+    uint32_t subBlockNum = 2; // AI Core上 AIC与AIV的数量默认为1:2
 
-    // mask
-    bool attenMaskFlag = false;
-    uint64_t attenMaskSize = 0ULL;
+    uint32_t pseShiftS1 = 0U;
+    uint32_t pseShiftS2 = 0U;
     uint32_t attenMaskStride = 0ULL;
-    bool needInit = false;
-    bool isRowInvalid = false;  // 是否使能行无效
-    int64_t preToken = 0;
-    int64_t nextToken = 0;
     uint32_t sparseMode = 0;
-
-    uint32_t actualLenQDims = 0U; // query的actualSeqLength 的维度
-    uint32_t actualLenDims = 0U;  // KV 的actualSeqLength 的维度
-    bool accumQSeqFlag = false;
-    bool accumKVSeqFlag = false;
-
     uint32_t tndFDCoreArrLen = 0U;     // TNDFlashDecoding相关分核信息array的长度
     uint32_t coreStartKVSplitPos = 0U; // TNDFlashDecoding kv起始位置
 
+    uint32_t actualLenQDims = 0U; // query的actualSeqLength 的维度
+    uint32_t actualLenDims = 0U;  // KV 的actualSeqLength 的维度
     uint32_t mBaseSize = 1ULL;
     uint32_t s2BaseSize = 1ULL;
+    uint32_t l2CacheOffFlag = 0;
+
+    bool attenMaskFlag = false;
+    bool accumQSeqFlag = false;
+    bool accumKVSeqFlag = false;
+    bool needInit = false;
+    bool isRowInvalid = false;      // 是否使能行无效
+    bool isExistRowInvalid = false; // 实际是否存在行无效
+
     bool batchContinuous = true;
     bool ropeSplitMode = false;
 
-    bool softmaxLseFlag = false;
+    bool pseShiftFlag = false;
+    bool pseShiftByBatch = false;
 
-    uint32_t l2CacheOffFlag = 0;
+    bool softmaxLseFlag = false;
+    bool isLegacyIfa = false;
+
+    bool isQHasLeftPadding = false;
+    bool isKVHasLeftPadding = false;
+
+    bool headS2Split = false;
+    bool tailS2Split = false;
+    bool systemPrefixFlag = false;
+
+    bool isPostQuantPerChn = false;
+    bool isPostQuantTypeBf16 = false;
 };
 
 struct FusedTransposeInfo {
@@ -222,15 +246,15 @@ struct MSplitInfo {
     uint32_t vecDealM = 0U;
 };
 
-enum class TASK_DEAL_MODE : uint32_t
-{
+enum class TASK_DEAL_MODE : uint32_t {
     DEAL_ZERO = 0,
     SKIP = 1,
     CREATE_TASK = 2
 };
 
 template <FIA_LAYOUT LAYOUT_T>
-__aicore__ inline void GetGS1Idx(uint32_t gS1Idx, uint32_t &gIdx, uint32_t &s1Idx, AttentionCommon::ConstInfo &constInfo)
+__aicore__ inline void GetGS1Idx(uint32_t gS1Idx, uint32_t &gIdx, uint32_t &s1Idx,
+                                 AttentionCommon::ConstInfo &constInfo)
 {
     // GS1
     if constexpr (LAYOUT_T == FIA_LAYOUT::BNSD || LAYOUT_T == FIA_LAYOUT::NBSD || LAYOUT_T == FIA_LAYOUT::NTD) {
@@ -249,6 +273,6 @@ __aicore__ inline int64_t ClipSInnerToken(int64_t sInnerToken, int64_t minValue,
     sInnerToken = sInnerToken < maxValue ? sInnerToken : maxValue;
     return sInnerToken;
 }
-} // namespace
+} // namespace AttentionCommon
 
 #endif // FIA_PUBLIC_DEFINE_H

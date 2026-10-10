@@ -1,153 +1,171 @@
-# ops-transformer_dpse (FlashAttention 独立工程)
+# FlashAttention 独立工程（CANN 9.0.0）
 
-本工程是从 [ops-transformer](https://gitcode.com/Ascend-SACT/ops-transformer_dpse.git) 仓库 `fag_dpse` 分支剥离出的 **FlashAttention 最小化算子工程**，仅包含：
+本工程是从 [ops-transformer](https://gitcode.com/cann/ops-transformer.git) 仓库 CANN 9.0.0 配套代码（commit `8e9babb1d9450e7f7240fc26b7769ca541c2acdd`）剥离出的 **FlashAttention 最小化算子工程**，并应用 dPse 梯度实现补丁，仅包含：
 
 - **FlashAttentionScore**（前向算子）：`attention/flash_attention_score/`
 - **FlashAttentionScoreGrad**（反向算子，含 dPse 梯度计算）：`attention/flash_attention_score_grad/`
-- 两者共同依赖的公共代码：`attention/common/`、`common/`、`cmake/`、`scripts/`
+- 两者共同依赖的公共代码：`attention/common/`、`gmm/common/cgmct/`（AscendC 公共模板）、`common/`、`cmake/`、`scripts/`
 
-通过容器方式，提供基于 CANN 8.3.RC1 版本的 FAG 自定义算子构建方法。
+提供基于 CANN 9.0.0 的 FAG 自定义算子构建、安装与精度验证方法，已在昇腾 910B 与 910C（A3）服务器完成全链路实测。
 
-CANN8.3RC1版本：
-```
-# 服务器是OpenEuler操作系统
-docker pull swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.3.rc1-910b-openeuler24.03-py3.11
-```
+## 1. 环境要求
 
-容器中自带CANN包8.3.RC1，假设您的NPU设备安装在/dev/davinci1上，并且您的NPU驱动程序安装在/usr/local/Ascend上
+| 项目 | 要求 |
+| --- | --- |
+| 硬件 | 昇腾 910B / 910C（A3）服务器 |
+| CANN | 9.0.0（开源组合包） |
+| 驱动 | 与 CANN 9.0.0 配套（实测 npu-smi 25.2.1 可正常构建与运行） |
+| OS | Ubuntu 22.04 / openEuler 24.03（aarch64），容器或宿主机均可 |
 
-```
-# need to change your_cann83 and /home/your_dir
-docker run -it --ipc=host --name your_cann83 \
---network=host \
---privileged -u=root \
---device=/dev/davinci0 \
---device=/dev/davinci1 \
---device=/dev/davinci2 \
---device=/dev/davinci3 \
---device=/dev/davinci4 \
---device=/dev/davinci5 \
---device=/dev/davinci6 \
---device=/dev/davinci7 \
---device=/dev/davinci_manager \
---device=/dev/devmm_svm \
---device=/dev/hisi_hdc \
--v /usr/local/dcmi:/usr/local/dcmi \
--v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi \
--v /usr/local/Ascend/driver:/usr/local/Ascend/driver \
--v /etc/ascend_install.info:/etc/ascend_install.info \
--v /usr/bin/hccn_tool:/usr/bin/hccn_tool \
--v /home/your_dir:/home/your_dir \
-swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.3.rc1-910b-openeuler24.03-py3.11 \
-/bin/bash
+确认设备与 SoC 识别：
+
+```bash
+npu-smi info                                       # 确认 NPU 在位、驱动版本
+ls /dev/davinci*                                   # 确认设备文件存在
+source /usr/local/Ascend/cann-9.0.0/set_env.sh
+python3 -c "import acl;print(acl.get_soc_name())"  # 910B 上输出 Ascend910B2；910C 上输出 Ascend910_9362
 ```
 
-## 在容器内准备环境、构建和测试
+> 说明：容器方式运行时，需按宿主机实际 NPU 挂载 `/dev/davinci*`、`davinci_manager`、`devmm_svm`、`hisi_hdc` 等设备文件，并挂载宿主机驱动目录（如 `/usr/local/Ascend/driver`、`/usr/local/sbin/npu-smi`）；容器内不可安装驱动组件。若环境 CANN 版本低于 9.0.0，按第 2 节安装组合包；已具备 9.0.0 的环境直接跳到第 3 节。
 
-进入容器
+## 2. 安装 CANN 9.0.0（环境已具备可跳过）
 
-### 下载、构建与安装ops-base
-
-```
-# 1.opbase项目源码下载，以master分支为例
-git clone https://gitcode.com/cann/opbase.git
-```
-
-**注意**
-opbase代码仓的环境安装指导为准。如果最新的opbase代码仓，存在build过程中编译报错的问题。构建CANN8.3.RC1环境下的版本需要把代码仓进行回退。
-
-回退到此提交 c37f8781fc6a54fea77f91f497db445c88c017da 。
+下载 CANN 9.0.0 组合包：
 
 ```
-git reset --hard c37f8781fc6a54fea77f91f497db445c88c017da
+https://ascend-cann-open.obs.cn-north-4.myhuaweicloud.com/CANN/CANN%209.0.0/Ascend-cann_9.0.0_linux-aarch64.run
 ```
 
-编译构建和安装
+安装（容器内以 root 运行，无需 sudo）：
 
-```
-# 2.进入项目根目录编译生成run包，默认在根目录build_out目录下，【构建过程需要参考opbase中指导，安装前置软件】
-#    opbase包构建不区分NPU版本和代际
-bash build.sh
-# 3.安装编译包，${install_path}需与toolkit包指定路径一致
-# ./cann-opbase_${cann_version}_linux-${arch}.run --full --install-path=${install_path}/ascend-toolkit
-# 实际命令，具体参见 build_out 目录下生成的run包名
-./cann-opbase_8.5.0.alpha001_linux-aarch64.run --full  --install-path=/usr/local/Ascend/ascend-toolkit
-
-
-# 4. 设置环境变量，跟进安装成功的末尾命令，例如
-export ASCEND_OPS_BASE_PATH=/usr/local/Ascend/ascend-toolkit/8.5.0.alpha001/ops_base
+```bash
+# 仅安装 toolkit 组件。
+# 注意：容器内 /usr/local/Ascend/driver 为宿主机驱动的挂载点，
+# 不能在容器内安装驱动组件（会写穿到宿主机），驱动由宿主机提供。
+chmod +x Ascend-cann_9.0.0_linux-aarch64.run
+./Ascend-cann_9.0.0_linux-aarch64.run --install --whitelist=toolkit --quiet
 ```
 
-本项ops-base目源码编译用到的依赖如下，请注意版本要求（更多信息参加opbase代码仓构建说明）。
+**仅 910C（A3）服务器**还需安装 A3 ops 包（提供 910C 内置算子与运行时算子库。**构建与 aclnn 直调不依赖此包**——编译支持由组合包 toolkit 自带（含 910_93 系编译数据），不装也能完成构建与 aclnn 精度验证；仅 PyTorch（torch_npu）路径需要：框架执行时会调用内置算子（如 EqualAiCore），而组合包 opbase 内置算子库仅覆盖 310P / 910 / 910B 系列——`opp/built-in/data/op/` 下无 910C 目录，910C 的内置算子只能由该包补齐；910B 在覆盖列表内，实测无需安装，见第 5 节说明。910C + 组合包流程已实测装包后全通过）：
 
-- python >= 3.7.0, < 3.10
-- gcc >= 7.3.0
-- cmake >= 3.16.0
-- pigz（可选，安装后可提升打包速度，建议版本 >= 2.4）
-- patch >= 2.7（用于给第三方源码打补丁，如protobuf）
-- dos2unix
+```
+https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.0.0/Ascend-cann-A3-ops_9.0.0_linux-aarch64.run
+```
 
-### 自定义算子构建（dpse实现版本）
+```bash
+chmod +x Ascend-cann-A3-ops_9.0.0_linux-aarch64.run
+./Ascend-cann-A3-ops_9.0.0_linux-aarch64.run --install --quiet
+```
 
-编译本工程中的 flash_attention_score（前向）与 flash_attention_score_grad（反向，dPse 实现版本）算子，并安装，安装后所在目录：/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/。
+安装完成后验证环境：
 
-#### 1. 在本工程根目录下执行构建
+```bash
+source /usr/local/Ascend/cann-9.0.0/set_env.sh
+python3 -c "import acl;print(acl.get_soc_name())"  # 910B 上输出 Ascend910B2；910C 上输出 Ascend910_9362
+```
+
+> 说明：CANN 9.0.0 的 opbase 以标准包（`cann-opbase`）形式随组合包 toolkit 安装，无需再源码编译 opbase、无需设置 `ASCEND_OPS_BASE_PATH`（与 8.3.RC1 流程不同）。
+
+## 3. 安装构建依赖
+
+```bash
+# patch：构建第三方依赖（abseil 等）的 patch 步骤需要；gawk：build.sh 依赖
+# Ubuntu:
+apt install -y patch gawk
+# openEuler:
+dnf install -y patch gawk
+
+# python 依赖（也可使用国内镜像，如 -i https://repo.huaweicloud.com/repository/pypi/simple）
+pip3 install -r requirements.txt
+```
+
+## 4. 自定义算子构建（dpse 实现版本）
+
+编译本工程中的 flash_attention_score（前向）与 flash_attention_score_grad（反向，dPse 实现版本）算子，并安装，安装后所在目录：`/usr/local/Ascend/cann-9.0.0/opp/vendors/`。
+
+### 4.1 在本工程根目录下执行构建
 
 ```bash
 bash build.sh --pkg --soc=${soc_version} [--vendor_name=${vendor_name}] [--ops=${op_list}]
 ```
 
-##### 1.1 昇腾910B服务器上构建命令（同时编译前向与反向算子）
-
-```bash
-bash build.sh --pkg --soc=ascend910b --ops=flash_attention_score,flash_attention_score_grad
-```
-
-##### 1.2 也可单独编译前向算子
-
-```bash
-bash build.sh --pkg --soc=ascend910b --ops=flash_attention_score
-```
-
-##### 1.3 也可单独编译反向算子
-
-```bash
-bash build.sh --pkg --soc=ascend910b --ops=flash_attention_score_grad
-```
-
-##### 1.4 昇腾910C服务器上构建命令（需要A3服务器+对应CANN版本的A3容器）
+昇腾910C（A3）服务器上构建命令（同时编译前向与反向算子）：
 
 ```bash
 bash build.sh --pkg --soc=ascend910_93 --ops=flash_attention_score,flash_attention_score_grad
 ```
 
-**注意**：构建目标 soc 必须与实际 NPU 硬件一致，否则安装后运行会报 errno 561108 (Parse dynamic kernel config fail) —— runtime 会去 opp/vendors/<vendor>/op_impl/ai_core/tbe/kernel/config/ascend910_93/ 找 kernel 配置，而 910b 目标的包中只有 ascend910b 目录。
-
-#### 2. 安装构建出的 run 包
+也可单独编译前向或反向算子：
 
 ```bash
+bash build.sh --pkg --soc=ascend910_93 --ops=flash_attention_score
+bash build.sh --pkg --soc=ascend910_93 --ops=flash_attention_score_grad
+```
+
+昇腾910B 服务器上构建命令：
+
+```bash
+bash build.sh --pkg --soc=ascend910b --ops=flash_attention_score,flash_attention_score_grad
+```
+
+**注意**：构建目标 soc 必须与实际 NPU 硬件一致，否则安装后运行会报 errno 561108 (Parse dynamic kernel config fail) —— runtime 会去 opp/vendors/<vendor>/op_impl/ai_core/tbe/kernel/config/ascend910_93/ 找 kernel 配置，而 910b 目标的包中只有 ascend910b 目录。
+
+### 4.2 安装构建出的 run 包
+
+```bash
+cd build_out
 ./cann-ops-transformer-custom_linux-aarch64.run
 ```
 
-#### 3. 安装后配置环境变量
+### 4.3 安装后配置环境变量
 
-build_out 目录安装后配置环境变量，安装成功后会给出环境变量设置命令，例如：
+安装成功后会给出环境变量设置命令，按提示执行即可，例如：
 
 ```bash
-export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/opp/vendors/custum/op_api/lib/:${LD_LIBRARY_PATH}
+source /usr/local/Ascend/cann-9.0.0/set_env.sh
+export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transformer/op_api/lib/:${LD_LIBRARY_PATH}
 ```
 
-## 测试
+## 5. 测试
 
-用ops-test代码仓（[https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)）进行测试，覆盖 FlashAttentionScore 前向、FlashAttentionScoreGrad 反向及 dPse 梯度计算用例。
+用 ops-test 代码仓（[https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)）进行测试，覆盖 FlashAttentionScore 前向、FlashAttentionScoreGrad 反向及 dPse 梯度计算用例。
 
-**容器与硬件匹配提示**：
-- `*_Test_aclnn` 直调用例只调用 FA 自定义算子，910C 硬件上用 910B 容器（`--soc=ascend910_93` 构建的包）即可运行；
-- `*_op_call_pytorch` 用例经 torch_npu 的 `npu_fusion_attention` 调用，过程中会用到 CANN **内置算子**（如 EqualAiCore），而 910B 容器的内置算子库只含 ascend910b 目标，在 910C 硬件上会报 `EZ9999 Parse dynamic kernel config fail`。此时需换用 A3（910C）容器：`swr.cn-south-1.myhuaweicloud.com/ascendhub/cann:8.3.rc1-a3-openeuler24.03-py3.11`。
+运行测试前需配置环境变量：
 
-实测结果（ascend910_93 包，A3 容器）：
+```bash
+source /usr/local/Ascend/cann-9.0.0/set_env.sh
+export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transformer/op_api/lib/:${LD_LIBRARY_PATH}
+```
+
+### aclnn 直调用例
+
+```bash
+cd bf16_Test_aclnn && bash run.sh      # f16_Test_aclnn / f32_Test_aclnn 同理
+```
+
+### PyTorch 用例（torch_npu npu_fusion_attention 调用）
+
+```bash
+pip3 install torch==2.6.0 torch-npu==2.6.0
+cd bf16_op_call_pytorch && bash run_bf16.sh              # 默认 shape
+cd bf16_op_call_pytorch && bash run_bf16.sh 4 1024 1024  # 指定 S1=S2=1024
+cd f32_op_call_pytorch && bash run_f32.sh
+```
+
+> 说明：PyTorch 路径经 torch_npu 调用，过程中会用到 CANN 内置算子（如 EqualAiCore）。**910B 环境实测无需安装 A3 ops 包**——CANN 9.0.0 组合包自带的内置算子即可同时跑通 aclnn 直调与 PyTorch 两条路径；910C（A3）环境仍需安装 A3 ops 包（见第 2 节）。
+
+### 实测结果
+
+**ascend910b 包，CANN 9.0.0，910B2 硬件（Ubuntu 22.04 aarch64 容器）**
+
+- 环境：CANN 9.0.0 组合包，驱动 npu-smi 25.2.1，未安装 A3 ops 包，torch 2.6.0 + torch-npu 2.6.0；
 - aclnn 直调：bf16 / f16 / f32 三组反向+dPse 用例，dq/dk/dv/dPse 四项精度比对全部通过；
 - PyTorch：bf16（默认 shape 与 1024×1024）与 f32 用例，前向+反向+dPse 梯度精度比对全部通过。
+
+**ascend910_93 包，CANN 9.0.0，910C 硬件**
+
+- aclnn 直调：bf16 / f16 / f32 三组反向+dPse 用例，dq/dk/dv/dPse 四项精度比对全部通过；
+- PyTorch（torch 2.6.0 + torch-npu 2.6.0）：bf16（默认 shape 与 1024×1024）与 f32 用例，前向+反向+dPse 梯度精度比对全部通过。
 
 ## 目录结构
 
@@ -166,6 +184,7 @@ flash_attention
 │   │   └── README.md              # 算子说明文档
 │   ├── flash_attention_score_grad # FlashAttentionScoreGrad 反向算子（dPse 实现版本），结构同上
 │   └── CMakeLists.txt             # 算子编译配置文件
+├── gmm                            # gmm 类公共依赖（common/cgmct AscendC 公共模板，构建系统引用）
 ├── cmake                          # 项目工程编译目录
 ├── common                         # 项目公共头文件和公共源码
 ├── scripts                        # 打包与工具脚本

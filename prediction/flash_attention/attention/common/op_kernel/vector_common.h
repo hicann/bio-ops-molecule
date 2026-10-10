@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file vector_common.h
@@ -15,7 +15,12 @@
 #ifndef VECTOR_COMMON_H
 #define VECTOR_COMMON_H
 
+#if ASC_DEVKIT_MAJOR >= 9
+#include "kernel_vec_intf.h"
+#include "kernel_cube_intf.h"
+#else
 #include "kernel_operator.h"
+#endif
 
 using namespace AttentionCommon;
 using namespace AscendC;
@@ -31,6 +36,8 @@ constexpr uint32_t FP32_BLOCK_ELEMENT_NUM = BYTE_BLOCK / sizeof(float);
 constexpr uint32_t FP32_REPEAT_ELEMENT_NUM = REPEAT_BLOCK_BYTE / sizeof(float);
 // repeat stride不能超过256
 constexpr uint32_t REPEATE_STRIDE_UP_BOUND = 256;
+// 最大repeat次数
+constexpr uint32_t MAX_REPEAT_TIMES = 255;
 constexpr int64_t HALF_NUM = 2;
 constexpr int64_t STRIDE_LENGTH = 8;
 constexpr int64_t MAX_VALID_LENGTH = 1024;
@@ -41,7 +48,7 @@ enum SparseMode : uint8_t {
     RIGHT_DOWN_CAUSAL,
     BAND,
 };
- 
+
 __aicore__ inline bool IsExistInvalidRows(int64_t nextTokensPerBatch, int64_t preTokensPerBatch, uint32_t mode,
                                           bool attenMaskFlag, bool isRowInvalid)
 {
@@ -58,7 +65,23 @@ __aicore__ inline bool IsExistInvalidRows(int64_t nextTokensPerBatch, int64_t pr
     }
     return false;
 }
- 
+
+__aicore__ inline void GetSafeActToken(int64_t actSeqLensQ, int64_t actSeqLensKv, int64_t &safePreToken,
+                                       int64_t &safeNextToken, uint32_t mode)
+{
+    if (mode == DEFAULT_MASK) {
+        safePreToken = Max(-actSeqLensKv, safePreToken);
+        safePreToken = Min(safePreToken, actSeqLensQ);
+        safeNextToken = Max(-actSeqLensQ, safeNextToken);
+        safeNextToken = Min(safeNextToken, actSeqLensKv);
+    } else if (mode == BAND) {
+        safePreToken = Max(-actSeqLensQ, safePreToken);
+        safePreToken = Min(safePreToken, actSeqLensKv);
+        safeNextToken = Max(-actSeqLensKv, safeNextToken);
+        safeNextToken = Min(safeNextToken, actSeqLensQ);
+    }
+}
+
 __aicore__ inline void VecMulMat(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
                                  uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
@@ -92,6 +115,22 @@ __aicore__ inline void VecMulMat(LocalTensor<float> dstUb, LocalTensor<float> sr
             Mul(dstUb[offset], src0Ub, src1Ub[offset], actualColumnCount);
             offset += columnCount;
         }
+    }
+}
+
+__aicore__ inline void VecMulMatForBigRowCount(LocalTensor<float> dstUb, LocalTensor<float> src0Ub,
+                                               LocalTensor<float> src1Ub, uint32_t dealRowCount, uint32_t columnCount,
+                                               uint32_t actualColumnCount)
+{
+    // vec add by row
+    // dstUb[i, j] = src0Ub[j] + src1Ub[i, j],
+    // src0Ub:[1, columnCount] src1Ub:[dealRowCount, columnCount] dstUb:[dealRowCount, columnCount]
+    uint32_t repeatTimes = MAX_REPEAT_TIMES;
+    for (uint32_t i = 0; i < dealRowCount; i += MAX_REPEAT_TIMES) {
+        if (i + MAX_REPEAT_TIMES > dealRowCount) {
+            repeatTimes = dealRowCount - i;
+        }
+        VecMulMat(dstUb[i * columnCount], src0Ub, src1Ub[i * columnCount], repeatTimes, columnCount, actualColumnCount);
     }
 }
 
@@ -210,6 +249,22 @@ __aicore__ inline void VecAddMat(LocalTensor<float> dstUb, LocalTensor<float> sr
     }
 }
 
+__aicore__ inline void VecAddMatForBigRowCount(LocalTensor<float> dstUb, LocalTensor<float> src0Ub,
+                                               LocalTensor<float> src1Ub, uint32_t dealRowCount, uint32_t columnCount,
+                                               uint32_t actualColumnCount)
+{
+    // vec add by row
+    // dstUb[i, j] = src0Ub[j] + src1Ub[i, j],
+    // src0Ub:[1, columnCount] src1Ub:[dealRowCount, columnCount] dstUb:[dealRowCount, columnCount]
+    uint32_t repeatTimes = MAX_REPEAT_TIMES;
+    for (uint32_t i = 0; i < dealRowCount; i += MAX_REPEAT_TIMES) {
+        if (i + MAX_REPEAT_TIMES > dealRowCount) {
+            repeatTimes = dealRowCount - i;
+        }
+        VecAddMat(dstUb[i * columnCount], src0Ub, src1Ub[i * columnCount], repeatTimes, columnCount, actualColumnCount);
+    }
+}
+
 template <typename T>
 __aicore__ inline void RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, LocalTensor<T> src1Ub,
                                uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
@@ -251,8 +306,7 @@ __aicore__ inline void RowDivs(LocalTensor<T> dstUb, LocalTensor<T> src0Ub, Loca
         columnRepeatParams.dstRepStride = 8; // 列方向上两次repeat起始地址间隔dtypeMask=64个元素，即8个block
         uint32_t offset = 0;
         for (uint32_t i = 0; i < dealRowCount; i++) {
-            Div(dstUb[offset], src0Ub[offset], src1Ub[i * blockNum], repeatNum, columnRepeatCount,
-                columnRepeatParams);
+            Div(dstUb[offset], src0Ub[offset], src1Ub[i * blockNum], repeatNum, columnRepeatCount, columnRepeatParams);
             offset += columnCount;
         }
     }
@@ -515,7 +569,7 @@ __aicore__ inline void RowMaxForLongColumnCount(LocalTensor<float> &dstUb, Local
 }
 
 __aicore__ inline void MatDivsVec(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
-                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+                                  uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t dLoop = actualColumnCount / dtypeMask;
@@ -536,12 +590,13 @@ __aicore__ inline void MatDivsVec(LocalTensor<float> dstUb, LocalTensor<float> s
     }
 
     if (dRemain > 0) {
-        Div(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount, repeatParamsDiv);
+        Div(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount,
+            repeatParamsDiv);
     }
 }
 
 __aicore__ inline void RowSub(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
-                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+                              uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t dLoop = actualColumnCount / dtypeMask;
@@ -562,12 +617,13 @@ __aicore__ inline void RowSub(LocalTensor<float> dstUb, LocalTensor<float> src0U
     }
 
     if (dRemain > 0) {
-        Sub(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount, repeatParamsSub);
+        Sub(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount,
+            repeatParamsSub);
     }
 }
 
 __aicore__ inline void ColMax(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
-                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+                              uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t dLoop = actualColumnCount / dtypeMask;
@@ -588,12 +644,13 @@ __aicore__ inline void ColMax(LocalTensor<float> dstUb, LocalTensor<float> src0U
     }
 
     if (dRemain > 0) {
-        Max(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount, repeatParamsMax);
+        Max(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount,
+            repeatParamsMax);
     }
 }
 
 __aicore__ inline void ColAdd(LocalTensor<float> dstUb, LocalTensor<float> src0Ub, LocalTensor<float> src1Ub,
-                               uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
+                              uint32_t dealRowCount, uint32_t columnCount, uint32_t actualColumnCount)
 {
     uint32_t dtypeMask = FP32_REPEAT_ELEMENT_NUM;
     uint32_t dLoop = actualColumnCount / dtypeMask;
@@ -614,16 +671,17 @@ __aicore__ inline void ColAdd(LocalTensor<float> dstUb, LocalTensor<float> src0U
     }
 
     if (dRemain > 0) {
-        Add(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount, repeatParamsAdd);
+        Add(dstUb[dLoop * dtypeMask], src0Ub[dLoop * dtypeMask], src1Ub[dLoop * dtypeMask], dRemain, dealRowCount,
+            repeatParamsAdd);
     }
 }
 
 template <typename T>
-__aicore__ inline void ComputeSoftMaxLse(LocalTensor<T> &softmaxlseUb, LocalTensor<T> &softmaxSumUb, LocalTensor<T> &softmaxMaxUb, 
-                                        uint32_t dealRowCount)
+__aicore__ inline void ComputeSoftMaxLse(LocalTensor<T> &softmaxlseUb, LocalTensor<T> &softmaxSumUb,
+                                         LocalTensor<T> &softmaxMaxUb, uint32_t dealRowCount)
 {
     uint32_t blockNum = fa_base_vector::FP32_BLOCK_ELEMENT_NUM;
-    if (std::is_same<T, half>::value) {
+    if constexpr (std::is_same<T, half>::value) {
         blockNum = fa_base_vector::FP32_BLOCK_ELEMENT_NUM * 2;
     }
     uint64_t dealRowCountAlign = dealRowCount * fa_base_vector::FP32_BLOCK_ELEMENT_NUM;
@@ -688,7 +746,8 @@ __aicore__ inline void Bmm2DataCopyOutNBSDMTiling(LocalTensor<OUT_T> &attenOutUb
 
 template <typename OUT_T>
 __aicore__ inline void Bmm2DataCopyOutNBSDGTiling(LocalTensor<OUT_T> &attenOutUb, const FusedTransposeInfo &transInfo,
-                                                  const AttentionCommon::ConstInfo &constInfo, GlobalTensor<OUT_T> &attentionOutGm)
+                                                  const AttentionCommon::ConstInfo &constInfo,
+                                                  GlobalTensor<OUT_T> &attentionOutGm)
 {
     bool hasHeadBlock = transInfo.s1StartIdx != 0;
     bool hasTailBlock = (transInfo.s1EndIdx + 1) != constInfo.qSeqSize;
@@ -780,20 +839,23 @@ struct MaskInfo {
 
     // for bss & bs
     uint32_t batchIdx;
-    uint32_t batchOffset;
+    uint32_t attenMaskBatchStride;
     uint32_t attenMaskStride;
 
     LAYOUT_Q layout;
     MaskDataType attenMaskType;
     SparseMode sparseMode;
     uint32_t maskValue;
+
+    uint64_t s1LeftPaddingSize = 0;
+    uint64_t s2LeftPaddingSize = 0;
 };
 
 __aicore__ inline uint64_t ComputeAttenMaskOffsetNoCompress(MaskInfo &info, uint32_t s1StartIdx)
 {
-    uint64_t bOffset = static_cast<uint64_t>(info.batchIdx) * static_cast<uint64_t>(info.batchOffset);
-    uint64_t s1Offset = s1StartIdx % info.s1Size * info.attenMaskStride;
-    uint64_t s2Offset = info.s2StartIdx;
+    uint64_t bOffset = static_cast<uint64_t>(info.batchIdx) * static_cast<uint64_t>(info.attenMaskBatchStride);
+    uint64_t s1Offset = (info.s1LeftPaddingSize + s1StartIdx % info.s1Size) * info.attenMaskStride;
+    uint64_t s2Offset = info.s2LeftPaddingSize + info.s2StartIdx;
     return bOffset + s1Offset + s2Offset;
 }
 
@@ -801,8 +863,9 @@ __aicore__ inline uint64_t ComputeAttenMaskOffsetCompress(MaskInfo &info, uint32
 {
     int64_t nextToken = 0; // sparse2 本身原点就是左上角
     if (info.sparseMode == RIGHT_DOWN_CAUSAL) {
-        nextToken = static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size); // 统一以左上角为原点计算token
-    } else if (info.sparseMode == BAND) { // 4
+        nextToken =
+            static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size); // 统一以左上角为原点计算token
+    } else if (info.sparseMode == BAND) {                                          // 4
         nextToken = info.nextToken + static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size);
     }
     uint64_t offset = 0;
@@ -811,21 +874,24 @@ __aicore__ inline uint64_t ComputeAttenMaskOffsetCompress(MaskInfo &info, uint32
     if (delta < 0) {
         offset = (-delta) < static_cast<int64_t>(info.gs1dealNum) ? (-delta) : info.gs1dealNum; // min (-delta, s1Size)
     } else {
-        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) * info.attenMaskStride; // min(delta, s2inner)
+        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) *
+                 info.attenMaskStride; // min(delta, s2inner)
     }
     return offset;
 }
 
 __aicore__ inline uint64_t ComputeAttenMaskOffsetCompressPre(MaskInfo &info, uint32_t s1StartIdx)
 {
-    int64_t preToken = info.preToken + static_cast<int64_t>(info.s1Size) - static_cast<int64_t>(info.s2Size); // 统一以左上角为原点计算token
+    int64_t preToken = info.preToken + static_cast<int64_t>(info.s1Size) -
+                       static_cast<int64_t>(info.s2Size); // 统一以左上角为原点计算token
     int64_t delta = -preToken + static_cast<int64_t>(s1StartIdx) - static_cast<int64_t>(info.s2StartIdx) - 1;
     uint64_t offset = 0;
     uint32_t attenMaskSizeAlign = Align(info.s2dealNum, 32U);
     if (delta < 0) {
         offset = (-delta) < static_cast<int64_t>(info.gs1dealNum) ? (-delta) : info.gs1dealNum; // min (-delta, s1Size)
     } else {
-        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) * info.attenMaskStride; // min(delta, s2inner)
+        offset = (delta < static_cast<int64_t>(attenMaskSizeAlign) ? delta : attenMaskSizeAlign) *
+                 info.attenMaskStride; // min(delta, s2inner)
     }
     return offset;
 }
@@ -844,7 +910,8 @@ __aicore__ inline uint64_t ComputeAttenMaskOffset(MaskInfo &info, uint32_t s1Sta
 }
 
 template <typename T>
-__aicore__ inline void AttentionmaskDataCopy(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr, MaskInfo &info, uint32_t s1StartIdx, uint32_t s1EndIdx, bool isPre = false)
+__aicore__ inline void AttentionmaskDataCopy(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr, MaskInfo &info,
+                                             uint32_t s1StartIdx, uint32_t s1EndIdx, bool isPre = false)
 {
     uint32_t attenMaskSizeAlign = Align(info.s2dealNum, 32U);
     uint64_t maskOffset = ComputeAttenMaskOffset(info, s1StartIdx, isPre);
@@ -859,7 +926,8 @@ __aicore__ inline void AttentionmaskDataCopy(LocalTensor<T> &attenMaskUb, Global
 }
 
 template <typename T, typename U>
-__aicore__ inline void AttentionmaskCopyInForGsLayout(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr, LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
+__aicore__ inline void AttentionmaskCopyInForGsLayout(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr,
+                                                      LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
 {
     int32_t s1StartIdx = info.gs1StartIdx % info.s1Size;
     int32_t s1EndIdx = (info.gs1StartIdx + info.gs1dealNum - 1) % info.s1Size + 1;
@@ -897,19 +965,20 @@ __aicore__ inline void AttentionmaskCopyInForGsLayout(LocalTensor<T> &attenMaskU
         uint32_t tailS1Size = reminRowCount % info.s1Size;
         for (uint32_t i = 0; i < midGCount; i++) {
             DataCopy(attenMaskUbDst[(headS1Count + i * info.s1Size) * attenMaskSizeAlign], attenMaskUb,
-                    info.s1Size * attenMaskSizeAlign);
+                     info.s1Size * attenMaskSizeAlign);
         }
         // tail
         if (tailS1Size > 0) {
             DataCopy(attenMaskUbDst[(headS1Count + midGCount * info.s1Size) * attenMaskSizeAlign], attenMaskUb,
-                    tailS1Size * attenMaskSizeAlign);
+                     tailS1Size * attenMaskSizeAlign);
         }
         attenMaskUb = attenMaskUbDst;
     }
 }
 
 template <typename T, typename U>
-__aicore__ inline void AttentionmaskCopyInForSgLayout(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr, LocalTensor<U> &tmpBuf, MaskInfo info, bool isPre = false)
+__aicore__ inline void AttentionmaskCopyInForSgLayout(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr,
+                                                      LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
 {
     uint32_t s1StartIdx = info.gs1StartIdx / info.gSize;
     uint32_t s1EndIdx = (info.gs1StartIdx + info.gs1dealNum - 1) / info.gSize;
@@ -956,12 +1025,60 @@ __aicore__ inline void AttentionmaskCopyInForSgLayout(LocalTensor<T> &attenMaskU
     attenMaskUb = attenMaskUbDst.template ReinterpretCast<bool>();
 }
 
+__aicore__ inline bool IsSkipAttentionmask(MaskInfo &info)
+{
+    if (info.sparseMode == DEFAULT_MASK || info.sparseMode == ALL_MASK) {
+        return false;
+    }
+
+    int32_t s1StartIdx = info.layout == GS ? info.gs1StartIdx % info.s1Size : info.gs1StartIdx / info.gSize;
+    if (info.layout == GS && s1StartIdx + info.gs1dealNum > info.s1Size) { // 当跨多个s1时，不再支持跳过计算
+        return false;
+    }
+
+    int64_t nextToken = 0; // sparse2 本身远点就在左上角
+    if (info.sparseMode == RIGHT_DOWN_CAUSAL) {
+        nextToken =
+            static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size); // 统一以左上角为远点计算Token
+    } else if (info.sparseMode == BAND) {                                          // 4
+        nextToken = info.nextToken + static_cast<int64_t>(info.s2Size) - static_cast<int64_t>(info.s1Size);
+    }
+
+    if (static_cast<int64_t>(info.s2StartIdx + info.s2dealNum) <= static_cast<int64_t>(s1StartIdx) + nextToken) {
+        return true;
+    }
+    return false;
+}
+
+__aicore__ inline bool IsSkipAttentionmaskForPre(MaskInfo &info)
+{
+    if (info.sparseMode != BAND) {
+        return true;
+    }
+
+    int32_t s1StartIdx = info.layout == GS ? info.gs1StartIdx % info.s1Size : info.gs1StartIdx / info.gSize;
+    if (info.layout == GS && s1StartIdx + info.gs1dealNum > info.s1Size) { // 当跨多个s1时，不再支持跳过计算
+        return false;
+    }
+
+    int64_t preToken = info.preToken + static_cast<uint64_t>(info.s1Size) -
+                       static_cast<uint64_t>(info.s2Size); // 统一以左上角为原点计算Token
+    int32_t s1EndIdx =
+        info.layout == GS ? s1StartIdx + info.gs1dealNum : (info.gs1StartIdx + info.gs1dealNum) / info.gSize;
+
+    if (static_cast<int64_t>(info.s2StartIdx) + preToken >= static_cast<int64_t>(s1EndIdx)) {
+        return true;
+    }
+    return false;
+}
+
 template <typename T, typename U>
-__aicore__ inline void AttentionmaskCopyIn(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr, LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
+__aicore__ inline void AttentionmaskCopyIn(LocalTensor<T> &attenMaskUb, GlobalTensor<T> &srcGmAddr,
+                                           LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
 {
     if (info.layout == GS) {
         AttentionmaskCopyInForGsLayout(attenMaskUb, srcGmAddr, tmpBuf, info, isPre);
-    } else if(info.layout == SG) { // sg
+    } else if (info.layout == SG) { // sg
         AttentionmaskCopyInForSgLayout(attenMaskUb, srcGmAddr, tmpBuf, info, isPre);
     } else if (info.layout == S1_EQUAL1) {
         uint64_t maskOffset = ComputeAttenMaskOffset(info, 0, isPre);
@@ -969,7 +1086,7 @@ __aicore__ inline void AttentionmaskCopyIn(LocalTensor<T> &attenMaskUb, GlobalTe
         DataCopyExtParams dataCopyParams;
         dataCopyParams.blockCount = 1;
         dataCopyParams.blockLen = info.s2dealNum;
-        dataCopyParams.srcStride = info.attenMaskStride - info.s2dealNum ;
+        dataCopyParams.srcStride = info.attenMaskStride - info.s2dealNum;
         dataCopyParams.dstStride = 0;
         DataCopyPadExtParams<bool> padParams{true, 0, static_cast<uint8_t>(attenMaskSizeAlign - info.s2dealNum), 0};
         DataCopyPad(attenMaskUb, srcGmAddr[maskOffset], dataCopyParams, padParams);
@@ -985,7 +1102,8 @@ __aicore__ inline void AttentionmaskCopyIn(LocalTensor<T> &attenMaskUb, GlobalTe
 }
 
 template <typename T, typename M, typename U>
-__aicore__ inline void AttentionmaskCompute(LocalTensor<T> &dstUb, LocalTensor<T> &srcUb, LocalTensor<M> &attenMaskUb, LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
+__aicore__ inline void AttentionMaskCompute(LocalTensor<T> &dstUb, LocalTensor<T> &srcUb, LocalTensor<M> &attenMaskUb,
+                                            LocalTensor<U> &tmpBuf, MaskInfo &info, bool isPre = false)
 {
     uint32_t dealRowCount = info.gs1dealNum;
     uint32_t columnCount = Align(info.s2dealNum, 32U);
@@ -997,18 +1115,20 @@ __aicore__ inline void AttentionmaskCompute(LocalTensor<T> &dstUb, LocalTensor<T
         selectWithBytesMaskShapeInfo.srcLastAxis = columnCount;
         selectWithBytesMaskShapeInfo.maskLastAxis = attenMaskSizeAlign;
         attenMaskUb.SetSize(dealRowCount * attenMaskSizeAlign); // Select接口要求mask size与参数匹配
-        srcUb.SetSize(dealRowCount * columnCount);            // Select接口要求src size与参数匹配
+        srcUb.SetSize(dealRowCount * columnCount);              // Select接口要求src size与参数匹配
         if (isPre) {
-            SelectWithBytesMask(dstUb, *((T *)&info.maskValue), srcUb, attenMaskUb, tmpBuf, selectWithBytesMaskShapeInfo);
+            SelectWithBytesMask(dstUb, *((T *)&info.maskValue), srcUb, attenMaskUb, tmpBuf,
+                                selectWithBytesMaskShapeInfo);
         } else {
-            SelectWithBytesMask(dstUb, srcUb, *((T *)&info.maskValue), attenMaskUb, tmpBuf, selectWithBytesMaskShapeInfo);
+            SelectWithBytesMask(dstUb, srcUb, *((T *)&info.maskValue), attenMaskUb, tmpBuf,
+                                selectWithBytesMaskShapeInfo);
         }
-        srcUb.SetSize(AttentionCommon::ConstInfo::BUFFER_SIZE_BYTE_32K / sizeof(T)); // mmResUb Size复原,mask不用复原,与原来一致
+        srcUb.SetSize(AttentionCommon::ConstInfo::BUFFER_SIZE_BYTE_32K /
+                      sizeof(T)); // mmResUb Size复原,mask不用复原,与原来一致
     }
 }
 
-enum class UbInputFormat
-{
+enum class UbInputFormat {
     GS1 = 0,
     S1G = 1
 };
@@ -1024,13 +1144,10 @@ struct InvalidRowParams {
 };
 
 template <FIA_LAYOUT LAYOUT_T>
-__aicore__ inline constexpr UbInputFormat GeInputUbFormat() 
+__aicore__ inline constexpr UbInputFormat GeInputUbFormat()
 {
-    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) ||
-                  (LAYOUT_T == FIA_LAYOUT::BNSD) ||
-                  (LAYOUT_T == FIA_LAYOUT::TND) ||
-                  (LAYOUT_T == FIA_LAYOUT::NTD) ||
-                  (LAYOUT_T == FIA_LAYOUT::BSND) ,
+    static_assert((LAYOUT_T == FIA_LAYOUT::BSH) || (LAYOUT_T == FIA_LAYOUT::BNSD) || (LAYOUT_T == FIA_LAYOUT::TND) ||
+                      (LAYOUT_T == FIA_LAYOUT::NTD) || (LAYOUT_T == FIA_LAYOUT::BSND),
                   "Get Query GmFormat fail, LAYOUT_T is incorrect");
     if constexpr (LAYOUT_T == FIA_LAYOUT::BSH || LAYOUT_T == FIA_LAYOUT::TND || LAYOUT_T == FIA_LAYOUT::BSND) {
         return UbInputFormat::S1G;
@@ -1039,9 +1156,8 @@ __aicore__ inline constexpr UbInputFormat GeInputUbFormat()
     }
 }
 
-template <typename T, UbInputFormat UB_INPUTFORMAT> 
-class InvalidRows 
-{
+template <typename T, UbInputFormat UB_INPUTFORMAT>
+class InvalidRows {
 public:
     __aicore__ inline void operator()(LocalTensor<T> &attenOutUb, InvalidRowParams &params)
     {
@@ -1049,32 +1165,34 @@ public:
             DealInvalidRowsBelow(attenOutUb, params);
         }
 
-        if (params.nextTokensPerBatch < 0) {  // 上方存在行无效
+        if (params.nextTokensPerBatch < 0) { // 上方存在行无效
             AscendC::PipeBarrier<PIPE_V>();
             DealInvalidRowsAbove(attenOutUb, params);
         }
     }
+
 private:
     __aicore__ inline void DealInvalidRowsAbove(LocalTensor<T> &attenOutUb, InvalidRowParams &params);
     __aicore__ inline void DealInvalidRowsBelow(LocalTensor<T> &attenOutUb, InvalidRowParams &params);
 };
 
-template <typename T, UbInputFormat UB_INPUTFORMAT> 
+template <typename T, UbInputFormat UB_INPUTFORMAT>
 __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsBelow(LocalTensor<T> &attenOutUb,
-                                      InvalidRowParams &params)
-{   
+                                                                            InvalidRowParams &params)
+{
     if constexpr (UB_INPUTFORMAT == UbInputFormat::GS1) {
         int32_t s1BottomPos = params.actS1Size + params.preTokensPerBatch - 1;
         int32_t s1End = (params.gS1Idx + params.dealRowCount - 1) % params.actS1Size;
 
-        for (int32_t s1RealEnd = params.dealRowCount - 1; s1RealEnd > 0;) {
+        for (int32_t s1RealEnd = params.dealRowCount - 1; s1RealEnd >= 0;) {
             if (s1End > s1BottomPos) {
                 int32_t s1Num = s1End - s1BottomPos;
                 if (s1RealEnd - s1Num < 0) {
                     s1Num = s1RealEnd + 1;
                 }
                 int32_t s1RealStart = s1RealEnd - s1Num + 1;
-                Duplicate(attenOutUb[s1RealStart * params.columnCount], static_cast<T>(FLOAT_ZERO), params.columnCount * s1Num);
+                Duplicate(attenOutUb[s1RealStart * params.columnCount], static_cast<T>(FLOAT_ZERO),
+                          params.columnCount * s1Num);
                 AscendC::PipeBarrier<PIPE_V>();
             }
             s1RealEnd -= s1End + 1;
@@ -1084,7 +1202,7 @@ __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsBelow(Loca
         int32_t s1BottomTok = params.actS1Size + params.preTokensPerBatch;
         uint32_t s1 = params.gS1Idx / params.gSize;
         uint32_t gIdx = params.gS1Idx % params.gSize;
-        
+
         uint8_t s1Stride = params.dealRowCount / params.gSize;
 
         for (uint32_t i = 0; i < params.dealRowCount;) {
@@ -1096,8 +1214,7 @@ __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsBelow(Loca
                 i += params.gSize;
             }
 
-            if (s1 >= s1BottomTok && s1 < params.actS1Size)
-            {
+            if (s1 >= s1BottomTok && s1 < params.actS1Size) {
                 uint32_t gNum = params.gSize - gIdx;
                 if (i + gNum > params.dealRowCount) {
                     gNum = params.dealRowCount - i;
@@ -1114,14 +1231,14 @@ __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsBelow(Loca
     }
 }
 
-template <typename T, UbInputFormat UB_INPUTFORMAT> 
+template <typename T, UbInputFormat UB_INPUTFORMAT>
 __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsAbove(LocalTensor<T> &attenOutUb,
-                                      InvalidRowParams &params)
+                                                                            InvalidRowParams &params)
 {
-    uint32_t s1Tok = -params.nextTokensPerBatch;    
+    uint32_t s1Tok = -params.nextTokensPerBatch;
     if constexpr (UB_INPUTFORMAT == UbInputFormat::GS1) {
-        uint32_t s1 = params.gS1Idx  % params.actS1Size;
-        for (uint32_t i = 0; i < params.dealRowCount;) {            
+        uint32_t s1 = params.gS1Idx % params.actS1Size;
+        for (uint32_t i = 0; i < params.dealRowCount;) {
             if (s1 < s1Tok) {
                 uint32_t s1Num = s1Tok - s1;
                 if (i + s1Num > params.dealRowCount) {
@@ -1154,21 +1271,21 @@ __aicore__ inline void InvalidRows<T, UB_INPUTFORMAT>::DealInvalidRowsAbove(Loca
     }
 }
 
-template <typename OUT_T, typename SOFTMAX_T, const bool SOFTMAX_WITH_BRC> 
+template <typename OUT_T, typename SOFTMAX_T, const bool SOFTMAX_WITH_BRC>
 __aicore__ inline void InvalidMaskRows(uint32_t softmaxOutOffset, uint32_t dealRowCount, uint32_t columnCount,
-    LocalTensor<SOFTMAX_T> &softmaxMaxUb, uint32_t softmaxMinSaclar, LocalTensor<OUT_T> &bmm2ResUb)
+                                       LocalTensor<SOFTMAX_T> &softmaxMaxUb, uint32_t softmaxMinSaclar,
+                                       LocalTensor<OUT_T> &bmm2ResUb)
 {
-    SoftMaxShapeInfo softmaxShapeInfo{
-    static_cast<uint32_t>(dealRowCount), static_cast<uint32_t>(columnCount),
-    static_cast<uint32_t>(dealRowCount), static_cast<uint32_t>(columnCount)};
+    SoftMaxShapeInfo softmaxShapeInfo{static_cast<uint32_t>(dealRowCount), static_cast<uint32_t>(columnCount),
+                                      static_cast<uint32_t>(dealRowCount), static_cast<uint32_t>(columnCount)};
 
     AscendC::PipeBarrier<PIPE_V>();
     if constexpr (SOFTMAX_WITH_BRC) {
         AdjustSoftMaxRes<OUT_T, SOFTMAX_T>(bmm2ResUb, softmaxMaxUb[softmaxOutOffset], softmaxMinSaclar,
-                                               (OUT_T)FLOAT_ZERO, softmaxShapeInfo);
+                                           (OUT_T)FLOAT_ZERO, softmaxShapeInfo);
     } else {
         AdjustSoftMaxRes<OUT_T, SOFTMAX_T, false, 1>(bmm2ResUb, softmaxMaxUb[softmaxOutOffset], softmaxMinSaclar,
-                                                         (OUT_T)FLOAT_ZERO, softmaxShapeInfo);
+                                                     (OUT_T)FLOAT_ZERO, softmaxShapeInfo);
     }
 }
 

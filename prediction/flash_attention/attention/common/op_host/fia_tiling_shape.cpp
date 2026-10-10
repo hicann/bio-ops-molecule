@@ -1,12 +1,12 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
 /*!
  * \file fia_tiling_shape.cpp
@@ -41,43 +41,50 @@ static const std::map<FiaLayout, std::vector<FiaAxis>> FIA_LAYOUT_AXIS_MAP = {
     {FiaLayout::I1S1S2, {FiaAxis::CONST, FiaAxis::CONST, FiaAxis::S1, FiaAxis::S2}},
 };
 
-static bool equal_to(const int64_t& a, const int64_t& b)
+static bool equal_to(const int64_t &a, const int64_t &b)
 {
     return (a == b);
 }
 
-static bool greater(const int64_t& a, const int64_t& b)
+static bool greater(const int64_t &a, const int64_t &b)
 {
     return (a > b);
 }
 
-static bool greater_equal(const int64_t& a, const int64_t& b)
+static bool greater_equal(const int64_t &a, const int64_t &b)
 {
     return (a >= b);
 }
 
-static bool less(const int64_t& a, const int64_t& b)
+static bool less(const int64_t &a, const int64_t &b)
 {
     return (a < b);
 }
 
-static bool less_equal(const int64_t& a, const int64_t& b)
+static bool less_equal(const int64_t &a, const int64_t &b)
 {
     return (a <= b);
 }
 
-static bool not_equal_to(const int64_t& a, const int64_t& b)
+static bool not_equal_to(const int64_t &a, const int64_t &b)
 {
     return (a != b);
 }
 
+static bool ignore_input(const int64_t &a, const int64_t &b)
+{
+    (void)a;
+    (void)b;
+    return true;
+}
+
 static ge::graphStatus GetLayoutAxes(std::vector<FiaAxis> &layoutAxes, const FiaLayout &layout,
-    const std::string &opName, const std::string &funcName)
+                                     const std::string &opName, const std::string &funcName)
 {
     auto it = FIA_LAYOUT_AXIS_MAP.find(layout);
     if (it == FIA_LAYOUT_AXIS_MAP.end()) {
-        OP_LOGE(opName, "[%s] compare layout %s is unsupported.",
-            funcName.c_str(), LayoutToSerialString(layout).c_str());
+        OP_LOGE(opName, "[%s] compare layout %s is unsupported.", funcName.c_str(),
+                LayoutToSerialString(layout).c_str());
         return ge::GRAPH_FAILED;
     }
     layoutAxes = it->second;
@@ -90,32 +97,20 @@ const std::map<FiaCompareType, CompareFunc<int64_t>> FiaTilingShapeCompare::comp
     {FiaCompareType::GREATER_EQUAL, greater_equal},
     {FiaCompareType::LESS, less},
     {FiaCompareType::LESS_EQUAL, less_equal},
-    {FiaCompareType::NOT_EQUAL, not_equal_to}
+    {FiaCompareType::NOT_EQUAL, not_equal_to},
+    {FiaCompareType::IGNORE_INPUT, ignore_input}
+
 };
 
-static std::string GetShapeStr(gert::Shape shape)
-{
-    std::ostringstream oss;
-    oss << "[";
-    if (shape.GetDimNum() > 0) {
-        for (size_t i = 0; i < shape.GetDimNum() - 1; ++i) {
-            oss << shape.GetDim(i) << ", ";
-        }
-        oss << shape.GetDim(shape.GetDimNum() - 1);
-    }
-    oss << "]";
-    return oss.str();
-}
-
 bool FiaTilingShape::HasAxis(const FiaAxis &axis) const
-{   
-    const auto& layoutIt = FIA_LAYOUT_AXIS_MAP.find(layout_);
+{
+    const auto &layoutIt = FIA_LAYOUT_AXIS_MAP.find(layout_);
     if (layoutIt == FIA_LAYOUT_AXIS_MAP.end()) {
         return false;
     }
 
-    const std::vector<FiaAxis>& axes = layoutIt->second;
-    const auto& axisIt = std::find(axes.begin(), axes.end(), axis);
+    const std::vector<FiaAxis> &axes = layoutIt->second;
+    const auto &axisIt = std::find(axes.begin(), axes.end(), axis);
     if (axisIt == axes.end()) {
         return false;
     }
@@ -126,8 +121,8 @@ bool FiaTilingShape::HasAxis(const FiaAxis &axis) const
 size_t FiaTilingShape::GetAxisIdx(const FiaAxis &axis) const
 {
     if (HasAxis(axis)) {
-        const std::vector<FiaAxis>& axes = FIA_LAYOUT_AXIS_MAP.find(layout_)->second;
-        const auto& axisIt = std::find(axes.begin(), axes.end(), axis);
+        const std::vector<FiaAxis> &axes = FIA_LAYOUT_AXIS_MAP.find(layout_)->second;
+        const auto &axisIt = std::find(axes.begin(), axes.end(), axis);
         return std::distance(axes.begin(), axisIt);
     }
     return 0;
@@ -151,18 +146,19 @@ ge::graphStatus FiaTilingShape::CheckHasAxis(const FiaAxis &axis, const std::str
     }
     if (shape_.GetDimNum() != layoutAxes.size()) {
         OP_LOGE(opName_,
-            "[%s] %s shape dimension is %zu, expected shape dimension is %zu, layout(%s) axes size is %zu, they should be equal.",
-            funcName.c_str(), name_.c_str(), shape_.GetDimNum(), layoutAxes.size(),
-            LayoutToSerialString(layout_).c_str(), layoutAxes.size());
+                "[%s] %s shape dimension is %zu, expected shape dimension is %zu, layout(%s) axes size is %zu, they "
+                "should be equal.",
+                funcName.c_str(), name_.c_str(), shape_.GetDimNum(), layoutAxes.size(),
+                LayoutToSerialString(layout_).c_str(), layoutAxes.size());
         return ge::GRAPH_FAILED;
     }
 
     if ((axis == FiaAxis::D)) {
-        if (HasD()) {
+        if (HasShapeD()) {
             return ge::GRAPH_SUCCESS;
-        } else if (!HasH()) {
-            OP_LOGE(opName_, "[%s] %s's layout is %s, do not have D and H.",
-                funcName.c_str(), name_.c_str(), LayoutToSerialString(layout_).c_str());
+        } else if (!HasShapeH()) {
+            OP_LOGE(opName_, "[%s] %s's layout is %s, do not have D and H.", funcName.c_str(), name_.c_str(),
+                    LayoutToSerialString(layout_).c_str());
             return ge::GRAPH_FAILED;
         } else if (!hasSetN_) {
             OP_LOGE(opName_, "[%s] %s's N is not specified, cannot caculate D by H.", funcName.c_str(), name_.c_str());
@@ -170,37 +166,36 @@ ge::graphStatus FiaTilingShape::CheckHasAxis(const FiaAxis &axis, const std::str
         } else if (N_ == 0) {
             OP_LOGE(opName_, "[%s] %s's N is 0.", funcName.c_str(), name_.c_str());
             return ge::GRAPH_FAILED;
-        } else if (GetH() % N_ != 0) {
-            OP_LOGE(opName_, "[%s] %s's H(%ld) should be an integer multiple of N(%ld).",
-            funcName.c_str(), name_.c_str(), GetH(), N_);
+        } else if (GetShapeH() % N_ != 0) {
+            OP_LOGE(opName_, "[%s] %s's H(%ld) should be an integer multiple of N(%ld).", funcName.c_str(),
+                    name_.c_str(), GetShapeH(), N_);
             return ge::GRAPH_FAILED;
         }
     } else if (HasAxis(axis)) {
         return ge::GRAPH_SUCCESS;
     }
 
-    OP_LOGE(opName_, "[%s] %s's layout is %s, %s is not exists.",
-        funcName.c_str(), name_.c_str(), LayoutToSerialString(layout_).c_str(),
-        AxisToSerialString(axis).c_str());
+    OP_LOGE(opName_, "[%s] %s's layout is %s, %s is not exists.", funcName.c_str(), name_.c_str(),
+            LayoutToSerialString(layout_).c_str(), AxisToSerialString(axis).c_str());
     return ge::GRAPH_FAILED;
 }
 
 std::string FiaTilingShapeCompare::CompareTypeToSerialString(const FiaCompareType compareType) const
 {
     switch (compareType) {
-        case FiaCompareType::EQUAL: 
+        case FiaCompareType::EQUAL:
             return "EQUAL";
-        case FiaCompareType::GREATER: 
+        case FiaCompareType::GREATER:
             return "GREATER";
-        case FiaCompareType::GREATER_EQUAL: 
+        case FiaCompareType::GREATER_EQUAL:
             return "GREATER_EQUAL";
-        case FiaCompareType::LESS: 
+        case FiaCompareType::LESS:
             return "LESS";
-        case FiaCompareType::LESS_EQUAL: 
+        case FiaCompareType::LESS_EQUAL:
             return "LESS_EQUAL";
-        case FiaCompareType::NOT_EQUAL: 
+        case FiaCompareType::NOT_EQUAL:
             return "NOT_EQUAL";
-        default: 
+        default:
             return "UNKNOWN";
     }
 }
@@ -208,25 +203,26 @@ std::string FiaTilingShapeCompare::CompareTypeToSerialString(const FiaCompareTyp
 std::string FiaTilingShapeCompare::CompareTypeToSerialSymbolString(const FiaCompareType &compareType) const
 {
     switch (compareType) {
-        case FiaCompareType::EQUAL: 
+        case FiaCompareType::EQUAL:
             return "==";
-        case FiaCompareType::GREATER: 
+        case FiaCompareType::GREATER:
             return ">";
-        case FiaCompareType::GREATER_EQUAL: 
+        case FiaCompareType::GREATER_EQUAL:
             return ">=";
-        case FiaCompareType::LESS: 
+        case FiaCompareType::LESS:
             return "<";
-        case FiaCompareType::LESS_EQUAL: 
+        case FiaCompareType::LESS_EQUAL:
             return "<=";
-        case FiaCompareType::NOT_EQUAL: 
+        case FiaCompareType::NOT_EQUAL:
             return "!=";
-        default: 
+        default:
             return "UNKNOWN";
     }
 }
 
 ge::graphStatus FiaTilingShapeCompare::GetExpectedShapeSpecial(gert::Shape &shapeExpected,
-    const FiaTilingShapeCompareParam &param, const std::string &funcName) const
+                                                               const FiaTilingShapeCompareParam &param,
+                                                               const std::string &funcName) const
 {
     if (layout_ == FiaLayout::BNS1S2) {
         shapeExpected = gert::Shape({param.B, param.N, param.S1, param.S2});
@@ -256,7 +252,8 @@ ge::graphStatus FiaTilingShapeCompare::GetExpectedShapeSpecial(gert::Shape &shap
 }
 
 ge::graphStatus FiaTilingShapeCompare::GetExpectedShape(gert::Shape &shapeExpected,
-    const FiaTilingShapeCompareParam &param, const std::string &funcName) const
+                                                        const FiaTilingShapeCompareParam &param,
+                                                        const std::string &funcName) const
 {
     if (layout_ == FiaLayout::BSH) {
         shapeExpected = gert::Shape({param.B, param.S, param.H});
@@ -283,7 +280,7 @@ ge::graphStatus FiaTilingShapeCompare::GetExpectedShape(gert::Shape &shapeExpect
 }
 
 FiaCompareType FiaTilingShapeCompare::GetCompareType(const std::map<FiaAxis, FiaCompareType> &compareTypeMap,
-    const FiaAxis &axis) const
+                                                     const FiaAxis &axis) const
 {
     auto it = compareTypeMap.find(axis);
     auto compareType = FiaCompareType::EQUAL;
@@ -293,20 +290,22 @@ FiaCompareType FiaTilingShapeCompare::GetCompareType(const std::map<FiaAxis, Fia
     return compareType;
 }
 
-ge::graphStatus FiaTilingShapeCompare::GetCompareFunc(const FiaCompareType &compareType, 
-    CompareFunc<int64_t> &compareFunc, const std::string &funcName) const
+ge::graphStatus FiaTilingShapeCompare::GetCompareFunc(const FiaCompareType &compareType,
+                                                      CompareFunc<int64_t> &compareFunc,
+                                                      const std::string &funcName) const
 {
     auto it = compareFuncMap_.find(compareType);
     if (it == compareFuncMap_.end()) {
         OP_LOGE(opName_, "[%s] compare type %s is unsupported.", funcName.c_str(),
-            CompareTypeToSerialString(compareType).c_str());
+                CompareTypeToSerialString(compareType).c_str());
         return ge::GRAPH_FAILED;
     }
     compareFunc = it->second;
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus FiaTilingShapeCompare::CompareShape(FiaTilingShapeCompareParam &param, const std::string &funcName) const
+ge::graphStatus FiaTilingShapeCompare::CompareShape(FiaTilingShapeCompareParam &param,
+                                                    const std::string &funcName) const
 {
     param.H = param.N * param.D;
     gert::Shape shapeExpected;
@@ -321,9 +320,10 @@ ge::graphStatus FiaTilingShapeCompare::CompareShape(FiaTilingShapeCompareParam &
 
     if ((shape_.GetDimNum() != shapeExpected.GetDimNum()) || (shape_.GetDimNum() != layoutAxes.size())) {
         OP_LOGE(opName_,
-            "[%s] %s shape dimension is %zu, expected shape dimension is %zu, layout(%s) axes size is %zu, they should be equal.",
-            funcName.c_str(), name_.c_str(), shape_.GetDimNum(), shapeExpected.GetDimNum(),
-            LayoutToSerialString(layout_).c_str(), layoutAxes.size());
+                "[%s] %s shape dimension is %zu, expected shape dimension is %zu, layout(%s) axes size is %zu, they "
+                "should be equal.",
+                funcName.c_str(), name_.c_str(), shape_.GetDimNum(), shapeExpected.GetDimNum(),
+                LayoutToSerialString(layout_).c_str(), layoutAxes.size());
         return ge::GRAPH_FAILED;
     }
 
@@ -337,14 +337,16 @@ ge::graphStatus FiaTilingShapeCompare::CompareShape(FiaTilingShapeCompareParam &
 
         if (!compareFunc(shape_.GetDim(i), shapeExpected.GetDim(i))) {
             if (param.compareTypeMap.empty()) {
-                OP_LOGE(opName_, "[%s] %s layout is %s, shape %s should be equal to %s.",
-                    funcName.c_str(), name_.c_str(), LayoutToSerialString(layout_).c_str(),
-                    GetShapeStr(shape_).c_str(), GetShapeStr(shapeExpected).c_str());
+                OP_LOGE(opName_, "[%s] %s layout is %s, shape %s should be equal to %s.", funcName.c_str(),
+                        name_.c_str(), LayoutToSerialString(layout_).c_str(), GetShapeStr(shape_).c_str(),
+                        GetShapeStr(shapeExpected).c_str());
             } else {
-                OP_LOGE(opName_, "[%s] %s layout is %s, shape is %s, expected shape is %s, axis %s(%ld) should be %s expected %ld.",
-                    funcName.c_str(), name_.c_str(), LayoutToSerialString(layout_).c_str(),
-                    GetShapeStr(shape_).c_str(), GetShapeStr(shapeExpected).c_str(), AxisToSerialString(axis).c_str(),
-                    shape_.GetDim(i), CompareTypeToSerialSymbolString(compareType).c_str(), shapeExpected.GetDim(i));
+                OP_LOGE(
+                    opName_,
+                    "[%s] %s layout is %s, shape is %s, expected shape is %s, axis %s(%ld) should be %s expected %ld.",
+                    funcName.c_str(), name_.c_str(), LayoutToSerialString(layout_).c_str(), GetShapeStr(shape_).c_str(),
+                    GetShapeStr(shapeExpected).c_str(), AxisToSerialString(axis).c_str(), shape_.GetDim(i),
+                    CompareTypeToSerialSymbolString(compareType).c_str(), shapeExpected.GetDim(i));
             }
             return ge::GRAPH_FAILED;
         }

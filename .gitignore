@@ -13,6 +13,7 @@ __pycache__/
 build/
 build_out/
 output/
+third_party/
 
 # 二进制
 *.so
