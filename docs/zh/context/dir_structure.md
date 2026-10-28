@@ -1,5 +1,7 @@
 # 目录结构
 
+简体中文 | [English](../../en/context/dir_structure.md)
+
 ```
 bio-ops-molecule
 ├── prediction/                  # 预测类算子
@@ -19,7 +21,8 @@ bio-ops-molecule
 ├── models/                      # 行业模型目录（模型/模型适配示例）
 │   └── README.md                # 目录说明与新增模型规范（每个模型一个 snake_case 子目录）
 ├── docs/                        # 项目文档
-│   └── zh/context/              # 中文说明文档
+│   ├── zh/context/              # 中文说明文档
+│   └── en/context/              # 英文说明文档（与 zh 逐文件对应）
 ├── .gitcode/                    # gitcode 平台 Issue 模板与 CI 流水线配置
 ├── build.sh                     # CI 编译入口：遍历仓内全部算子工程出包编译（--soc 可传参）
 ├── README.md                    # 项目说明（版本配套、源码下载、编译、算子说明等）
@@ -36,5 +39,5 @@ bio-ops-molecule
 - **prediction/**：预测类算子目录，存放 AI 推理/训练加速类算子工程。当前包含 FlashAttention（前向 + 反向 dPse 版本）。
 - **simulation/**：模拟类算子目录，面向分子动力学等科学计算模拟场景，算子工程按 `simulation/<算子类>/` 结构组织，结构与构建方式参考 [prediction/flash_attention](../../../prediction/flash_attention/README.md)。
 - **models/**：行业模型目录，存放行业模型与模型适配示例，与算子目录（`prediction/`、`simulation/`）正交，不要求模型调用仓内算子；使用了仓内算子的，在模型 README 中注明对应算子工程。每个模型一个 `models/<model>/`（snake_case）子目录，目录组织参考 [cann-recipes-infer](https://gitcode.com/cann/cann-recipes-infer) 的 `models/`，详见 [models/README.md](../../../models/README.md)；本目录不参与根 `build.sh` 的算子出包编译。
-- **docs/**：项目文档目录。
+- **docs/**：项目文档目录，按语言分 `zh/`、`en/` 两个子目录，文件一一对应。
 - **build.sh**：CI 编译入口脚本，遍历仓内全部算子工程执行出包编译，默认 `soc=ascend910b`，可通过 `--soc=xxx` 指定目标 SoC；新增算子时需同步更新其中的 `OPERATOR_PROJECTS` 数组（详见根 README「编译」一节）。
