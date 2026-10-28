@@ -19,7 +19,8 @@ bio-ops-molecule
 │       └── README_EN.md         # English version of the build and test guide
 ├── simulation/                  # Simulation operators (molecular dynamics and similar scenarios)
 ├── models/                      # Industry models (models / model adaptation examples)
-│   └── README.md                # Directory guide and conventions for adding models (one snake_case subdirectory per model)
+│   ├── README.md                # Directory guide and conventions for adding models (one snake_case subdirectory per model)
+│   └── README_EN.md             # English version of the directory guide
 ├── docs/                        # Project documentation
 │   ├── zh/context/              # Chinese documents
 │   └── en/context/              # English documents (file-by-file mirror of zh/)

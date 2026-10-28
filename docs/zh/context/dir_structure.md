@@ -19,7 +19,8 @@ bio-ops-molecule
 │       └── README_EN.md         # 构建与测试说明英文版
 ├── simulation/                  # 模拟类算子（分子动力学等场景）
 ├── models/                      # 行业模型目录（模型/模型适配示例）
-│   └── README.md                # 目录说明与新增模型规范（每个模型一个 snake_case 子目录）
+│   ├── README.md                # 目录说明与新增模型规范（每个模型一个 snake_case 子目录）
+│   └── README_EN.md             # 目录说明英文版
 ├── docs/                        # 项目文档
 │   ├── zh/context/              # 中文说明文档
 │   └── en/context/              # 英文说明文档（与 zh 逐文件对应）
