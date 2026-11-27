@@ -47,7 +47,7 @@ chmod +x Ascend-cann_9.0.0_linux-aarch64.run
 ./Ascend-cann_9.0.0_linux-aarch64.run --install --whitelist=toolkit --quiet
 ```
 
-**For 910C (A3) servers only**, the A3 ops package must also be installed (it provides the built-in operators and runtime operator library for 910C. **Building and direct aclnn calls do not depend on this package** — compilation support is included in the toolkit of the combined package (including 910_93-series compilation data), so the build and aclnn accuracy verification can be completed without it. Only the PyTorch (torch_npu) path requires it: the framework invokes built-in operators (such as EqualAiCore) at runtime, while the opbase built-in operator library of the combined package only covers the 310P / 910 / 910B series — there is no 910C directory under `opp/built-in/data/op/`, so the 910C built-in operators can only be provided by this package. 910B is within the coverage list and, based on actual testing, does not require this package — see the note in Section 5. The 910C + combined package workflow has been fully verified after installing this package):
+**For 910C (A3) servers only**, the A3 ops package must also be installed (it provides the built-in operators and runtime operator library for 910C. **Building itself does not depend on this package** — compilation support is included in the toolkit of the combined package (including 910_93-series compilation data), so a build-only setup can skip it; install this package before running the direct aclnn test cases and the PyTorch (torch_npu) path: the PyTorch framework invokes built-in operators (such as EqualAiCore) at runtime, while the opbase built-in operator library of the combined package only covers the 310P / 910 / 910B series — there is no 910C directory under `opp/built-in/data/op/`, so the 910C built-in operators and runtime operator library can only be provided by this package. 910B is within the coverage list and, based on actual testing, does not require this package — see the note in Section 5. The 910C + combined package workflow has been fully verified after installing this package):
 
 ```
 https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.0.0/Ascend-cann-A3-ops_9.0.0_linux-aarch64.run
@@ -129,28 +129,29 @@ export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transform
 
 ## 5. Testing
 
-Testing is performed with the ops-test repository ([https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)), covering the FlashAttentionScore forward operator, the FlashAttentionScoreGrad backward operator, and dPse gradient computation test cases.
+The test cases are located in the `tests/` directory of this project (ported from [Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)), covering the FlashAttentionScore forward operator, the FlashAttentionScoreGrad backward operator, and dPse gradient computation test cases. See [tests/README_EN.md](tests/README_EN.md) for the structure and usage.
 
 Configure the environment variables before running the tests:
 
 ```bash
 source /usr/local/Ascend/cann-9.0.0/set_env.sh
 export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transformer/op_api/lib/:${LD_LIBRARY_PATH}
+pip3 install torch numpy   # required by gen_data.py (CPU builds suffice); for the torch_npu path install the full set via tests/requirements.txt
 ```
 
 ### Direct aclnn call test cases
 
 ```bash
-cd bf16_Test_aclnn && bash run.sh      # Likewise for f16_Test_aclnn / f32_Test_aclnn
+cd tests/st/bf16_Test_aclnn && bash run.sh      # Likewise for f16_Test_aclnn / f32_Test_aclnn
 ```
 
 ### PyTorch test cases (torch_npu npu_fusion_attention invocation)
 
 ```bash
 pip3 install torch==2.6.0 torch-npu==2.6.0
-cd bf16_op_call_pytorch && bash run_bf16.sh              # Default shapes
-cd bf16_op_call_pytorch && bash run_bf16.sh 4 1024 1024  # Specify S1=S2=1024
-cd f32_op_call_pytorch && bash run_f32.sh
+cd tests/st/bf16_op_call_pytorch && bash run_bf16.sh               # Default shapes
+cd tests/st/bf16_op_call_pytorch && bash run_bf16.sh 4 1024 1024  # Specify S1=S2=1024
+cd tests/st/f32_op_call_pytorch  && bash run_f32.sh
 ```
 
 > Note: The PyTorch path goes through torch_npu and uses CANN built-in operators (such as EqualAiCore) during execution. **On 910B, actual testing shows that the A3 ops package is not required** — the built-in operators shipped with the CANN 9.0.0 combined package are sufficient for both the direct aclnn call path and the PyTorch path. On 910C (A3), the A3 ops package is still required (see Section 2).

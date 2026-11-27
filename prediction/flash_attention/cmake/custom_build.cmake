@@ -250,7 +250,6 @@ if (BUILD_OPEN_PROJECT)
         endforeach ()
 
         if (TESTS_UT_OPS_TEST)
-            add_subdirectory(tests/ut/framework_special)
             add_definitions(-Wno-builtin-macro-redefined)
         endif()
     endif ()
@@ -285,7 +284,6 @@ else()
 endif()
 
 if (UT_TEST_ALL OR OP_HOST_UT OR OP_API_UT OR OP_KERNEL_UT OR OP_GRAPH_UT)
-        add_subdirectory(tests/ut/framework_normal)
 endif()
 
 # 编译examples目录下算子

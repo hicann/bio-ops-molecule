@@ -1,0 +1,6 @@
+# 测试环境依赖（torch_npu 集成路径全套）
+# 注意：需 Python 3.10 / 3.11（torch 2.6.0 暂无更高版本解释器的轮子）
+# aclnn 直调路径仅需 torch CPU 版与 numpy（安装本文件同样满足）
+torch==2.6.0
+torch-npu==2.6.0
+-r ../requirements.txt

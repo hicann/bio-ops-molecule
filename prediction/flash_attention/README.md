@@ -46,7 +46,7 @@ chmod +x Ascend-cann_9.0.0_linux-aarch64.run
 ./Ascend-cann_9.0.0_linux-aarch64.run --install --whitelist=toolkit --quiet
 ```
 
-**仅 910C（A3）服务器**还需安装 A3 ops 包（提供 910C 内置算子与运行时算子库。**构建与 aclnn 直调不依赖此包**——编译支持由组合包 toolkit 自带（含 910_93 系编译数据），不装也能完成构建与 aclnn 精度验证；仅 PyTorch（torch_npu）路径需要：框架执行时会调用内置算子（如 EqualAiCore），而组合包 opbase 内置算子库仅覆盖 310P / 910 / 910B 系列——`opp/built-in/data/op/` 下无 910C 目录，910C 的内置算子只能由该包补齐；910B 在覆盖列表内，实测无需安装，见第 5 节说明。910C + 组合包流程已实测装包后全通过）：
+**仅 910C（A3）服务器**还需安装 A3 ops 包（提供 910C 内置算子与运行时算子库。**构建本身不依赖此包**——编译支持由组合包 toolkit 自带（含 910_93 系编译数据），仅构建出包可不装；但运行 aclnn 直调用例与 PyTorch（torch_npu）路径前需安装：PyTorch 框架执行时会调用内置算子（如 EqualAiCore），而组合包 opbase 内置算子库仅覆盖 310P / 910 / 910B 系列——`opp/built-in/data/op/` 下无 910C 目录，910C 的内置算子与运行时算子库只能由该包补齐；910B 在覆盖列表内，实测无需安装，见第 5 节说明。910C + 组合包流程已实测装包后全通过）：
 
 ```
 https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.0.0/Ascend-cann-A3-ops_9.0.0_linux-aarch64.run
@@ -128,28 +128,29 @@ export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transform
 
 ## 5. 测试
 
-用 ops-test 代码仓（[https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)）进行测试，覆盖 FlashAttentionScore 前向、FlashAttentionScoreGrad 反向及 dPse 梯度计算用例。
+测试用例位于本工程 `tests/` 目录（整理自 [Ascend-SACT/FAG-dpse-ops-test](https://gitcode.com/Ascend-SACT/FAG-dpse-ops-test)），覆盖 FlashAttentionScore 前向、FlashAttentionScoreGrad 反向及 dPse 梯度计算用例，结构与跑法详见 [tests/README.md](tests/README.md)。
 
 运行测试前需配置环境变量：
 
 ```bash
 source /usr/local/Ascend/cann-9.0.0/set_env.sh
 export LD_LIBRARY_PATH=/usr/local/Ascend/cann-9.0.0/opp/vendors/custom_transformer/op_api/lib/:${LD_LIBRARY_PATH}
+pip3 install torch numpy   # gen_data.py 生成测试数据需要（CPU 版即可）；torch_npu 路径用 tests/requirements.txt 全套安装
 ```
 
 ### aclnn 直调用例
 
 ```bash
-cd bf16_Test_aclnn && bash run.sh      # f16_Test_aclnn / f32_Test_aclnn 同理
+cd tests/st/bf16_Test_aclnn && bash run.sh      # f16_Test_aclnn / f32_Test_aclnn 同理
 ```
 
 ### PyTorch 用例（torch_npu npu_fusion_attention 调用）
 
 ```bash
 pip3 install torch==2.6.0 torch-npu==2.6.0
-cd bf16_op_call_pytorch && bash run_bf16.sh              # 默认 shape
-cd bf16_op_call_pytorch && bash run_bf16.sh 4 1024 1024  # 指定 S1=S2=1024
-cd f32_op_call_pytorch && bash run_f32.sh
+cd tests/st/bf16_op_call_pytorch && bash run_bf16.sh               # 默认 shape
+cd tests/st/bf16_op_call_pytorch && bash run_bf16.sh 4 1024 1024  # 指定 S1=S2=1024
+cd tests/st/f32_op_call_pytorch  && bash run_f32.sh
 ```
 
 > 说明：PyTorch 路径经 torch_npu 调用，过程中会用到 CANN 内置算子（如 EqualAiCore）。**910B 环境实测无需安装 A3 ops 包**——CANN 9.0.0 组合包自带的内置算子即可同时跑通 aclnn 直调与 PyTorch 两条路径；910C（A3）环境仍需安装 A3 ops 包（见第 2 节）。

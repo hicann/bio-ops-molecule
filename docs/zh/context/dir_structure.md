@@ -14,6 +14,7 @@ bio-ops-molecule
 │       ├── common/              # 基础公共件（stub、公共头、tiling_base）
 │       ├── cmake/               # 构建系统
 │       ├── scripts/             # 打包与工具脚本
+│       ├── tests/              # 测试用例（aclnn 直调 / PyTorch 路径，见 tests/README.md）
 │       ├── build.sh             # 构建入口
 │       ├── README.md            # 构建与测试说明（容器环境、soc 版本）
 │       └── README_EN.md         # 构建与测试说明英文版

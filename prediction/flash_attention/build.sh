@@ -817,6 +817,11 @@ set_ut_mode() {
   if [[ "$ENABLE_TEST" != "TRUE" ]]; then
     return
   fi
+  # 本仓未随迁 ops-transformer 的 tests/ut 框架（framework_normal/framework_special），
+  # UT 门禁路径已下线；测试请使用工程内 tests/ 目录（见 tests/README.md）。
+  log "Warning: UT framework (tests/ut) is not shipped in this repo, UT mode is disabled."
+  log "Info: please run tests under tests/ directory, see tests/README.md."
+  exit 0
   if [ -n "${PR_CHANGED_FILES}" ]; then
     OP_HOST_UT=TRUE
     OP_API_UT=TRUE

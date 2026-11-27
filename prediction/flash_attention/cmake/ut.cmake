@@ -139,7 +139,6 @@ if(UT_TEST_ALL OR OP_API_UT)
               ${ASCEND_DIR}/pkg_inc
               ${ASCEND_DIR}/include/ascendc/basic_api
               ${ASCEND_CANN_PACKAGE_PATH}/runtime/pkg_inc
-              ${PROJECT_SOURCE_DIR}/tests/ut/framework_normal/common
       )
     target_link_libraries(${OP_API_MODULE_NAME}_cases_obj
       PRIVATE $<BUILD_INTERFACE:intf_llt_pub_asan_cxx17>
@@ -157,7 +156,7 @@ if(UT_TEST_ALL OR OP_KERNEL_UT)
     # add opkernel ut common object: transformer_op_kernel_ut_common_obj
     add_library(${OP_KERNEL_MODULE_NAME}_common_obj OBJECT)
     file(GLOB OP_KERNEL_UT_COMMON_SRC ${UT_COMMON_INC}/tiling_context_faker.cpp
-         ${UT_COMMON_INC}/tiling_case_executor.cpp ${PROJECT_SOURCE_DIR}/tests/ut/framework_normal/op_kernel/data_utils.cpp
+         ${UT_COMMON_INC}/tiling_case_executor.cpp
       )
     target_sources(${OP_KERNEL_MODULE_NAME}_common_obj PRIVATE ${OP_KERNEL_UT_COMMON_SRC})
     target_include_directories(
@@ -428,7 +427,6 @@ if(UT_TEST_ALL OR OP_KERNEL_UT)
         set(compileOptions ${compileOptions} ${option})
       endforeach()
       message("compileOptions: ${compileOptions}")
-      set(gen_tiling_head_file ${OPS_TRANSFORMER_DIR}/tests/ut/framework_normal/op_kernel/scripts/gen_tiling_head_file.sh)
       set(gen_tiling_so_path ${CMAKE_CURRENT_BINARY_DIR}/lib${opName}_${socVersion}_tiling_tmp.so)
       set(gen_tiling_head_tag ${opName}_${socVersion}_gen_head)
       set(gen_cmd "bash ${gen_tiling_head_file} ${opType} ${opName} ${gen_tiling_so_path} ${CUSTOM_TILING_DATA_KEYS}")
@@ -452,8 +450,6 @@ if(UT_TEST_ALL OR OP_KERNEL_UT)
       target_include_directories(
         ${opName}_${socVersion}_cases_obj
         PRIVATE ${ASCEND_DIR}/include/base/context_builder
-                ${PROJECT_SOURCE_DIR}/tests/ut/framework_normal/op_kernel
-                ${PROJECT_SOURCE_DIR}/tests/ut/framework_normal/common
                 ${PROJECT_SOURCE_DIR}/common/include/kernel
                 ${ASCEND_DIR}/${SYSTEM_PREFIX}/asc/impl/basic_api
                 ${ASCEND_DIR}/${SYSTEM_PREFIX}/asc
@@ -505,7 +501,6 @@ if(UT_TEST_ALL OR OP_KERNEL_AICPU_UT)
     file(GLOB KernelFile "${PROJECT_SOURCE_DIR}/*/${opName}/op_kernel_aicpu/${opName}_aicpu.cpp")
 
     ## add object: ${opName}_cases_obj
-    file(GLOB OPKERNEL_CASES_SRC ${UT_DIR}/tests/ut/op_kernel_aicpu/test_${opName}*.cpp)
 
     message(STATUS "aicpu kernel info: ${opName}, ${KernelFile}, ${OPKERNEL_CASES_SRC}")
 
@@ -522,7 +517,6 @@ if(UT_TEST_ALL OR OP_KERNEL_AICPU_UT)
             ${AICPU_INCLUDE}
             ${OPBASE_INC_DIRS}
             ${AICPU_INC_DIRS}
-            ${PROJECT_SOURCE_DIR}/tests/ut/op_kernel_aicpu
             )
     target_link_libraries(${opName}_cases_obj PRIVATE
             $<BUILD_INTERFACE:intf_llt_pub_asan_cxx17>

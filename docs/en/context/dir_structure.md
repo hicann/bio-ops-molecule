@@ -14,6 +14,7 @@ bio-ops-molecule
 │       ├── common/              # Common components (stubs, shared headers, tiling_base)
 │       ├── cmake/               # Build system
 │       ├── scripts/             # Packaging and utility scripts
+│       ├── tests/              # Test cases (aclnn direct-call / PyTorch paths, see tests/README.md)
 │       ├── build.sh             # Build entry
 │       ├── README.md            # Build and test guide (container environment, SoC versions)
 │       └── README_EN.md         # English version of the build and test guide
