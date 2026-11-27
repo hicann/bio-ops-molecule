@@ -217,7 +217,7 @@ def tforward_tnd(q, k, v, pse, **kwargs):
     x_max = torch.empty(0)
     x_sum = torch.empty(0)
     for i in range(b):
-        if seqlen_q_list[i] != 0 and seqlen_q_list[i] != 0:
+        if seqlen_q_list[i] != 0 and seqlen_k_list[i] != 0:
             qi = q[:, :, actual_seq_qlen[i] : actual_seq_qlen[i + 1]]
             ki = k[:, :, actual_seq_kvlen[i] : actual_seq_kvlen[i + 1]]
             vi = v[:, :, actual_seq_kvlen[i] : actual_seq_kvlen[i + 1]]
