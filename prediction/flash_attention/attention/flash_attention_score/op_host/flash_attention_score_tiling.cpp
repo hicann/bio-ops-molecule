@@ -78,6 +78,7 @@ static ge::graphStatus CheckParams(const gert::TilingContext *context)
         auto &keyShape = context->GetInputShape(KEY_INPUT_INDEX)->GetStorageShape();
         auto &queryShape = context->GetInputShape(QUERY_INPUT_INDEX)->GetStorageShape();
         const char *inputLayout = context->GetAttrs()->GetAttrPointer<char>(INPUTLAYOUT_ATTRS_INDEX);
+        OP_CHECK_NULL_WITH_CONTEXT(context, inputLayout);
         if (strlen(inputLayout) == 3) { // 3: BSH or SBH
             if (inputLayout[0] == 'B') {
                 // layout is BSH
@@ -119,7 +120,9 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
 {
     emptyArgs.coreNum = coreNum;
     OP_CHECK_IF((coreNum <= 0), OP_LOGE(context, "platform info is invalid, coreNum=%u.", coreNum), return false);
-    auto kernelType = context->GetInputDesc(KEY_INPUT_INDEX)->GetDataType();
+    auto keyInputDesc = context->GetInputDesc(KEY_INPUT_INDEX);
+    OP_CHECK_IF(keyInputDesc == nullptr, OP_LOGE(context, "keyInputDesc is null."), return false);
+    auto kernelType = keyInputDesc->GetDataType();
     OP_CHECK_IF((kernelType != ge::DT_FLOAT16 && kernelType != ge::DT_FLOAT && kernelType != ge::DT_BF16),
                 OP_LOGE(context, "kernelType is invalid, kernelType is %d.", kernelType), return false);
     uint32_t kernelTypeSize = ge::GetSizeByDataType(kernelType);
@@ -205,8 +208,9 @@ static bool GetEmptyArgs(EmptyArgs &emptyArgs, gert::TilingContext *context, con
     return true;
 }
 
-static bool IsEmptyInputRegbase(gert::TilingContext *context)
+static ge::graphStatus IsEmptyInputRegbase(gert::TilingContext *context, bool &isEmpty)
 {
+    isEmpty = false;
     auto attentionOutShape = context->GetOutputShape(ATTENTIONOUT_OUTPUT_INDEX);
     OP_CHECK_NULL_WITH_CONTEXT(context, attentionOutShape);
     auto queryShape = context->GetInputShape(QUERY_INPUT_INDEX);
@@ -242,12 +246,13 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         */
         FlashAttentionScoreEmptyInputTilingDataRegbase *regbaseEmptyInputTiling =
             context->GetTilingData<FlashAttentionScoreEmptyInputTilingDataRegbase>();
+        OP_CHECK_NULL_WITH_CONTEXT(context, regbaseEmptyInputTiling);
         auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context->GetCompileInfo());
-        OP_CHECK_IF(compileInfoPtr == nullptr, OP_LOGE(context, "compileInfoPtr is null"), return false);
+        OP_CHECK_NULL_WITH_CONTEXT(context, compileInfoPtr);
 
         EmptyArgs emptyArgs;
         if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aivNum, attentionOutShapeSize, softmaxSumShapeSize)) {
-            return false;
+            return ge::GRAPH_FAILED;
         }
         regbaseEmptyInputTiling->set_coreNum(emptyArgs.coreNum);
         regbaseEmptyInputTiling->set_attentionOutFormerNum(emptyArgs.attentionOutFormerNum);
@@ -263,15 +268,18 @@ static bool IsEmptyInputRegbase(gert::TilingContext *context)
         context->SetTilingKey(GET_TPL_TILING_KEY(TILING_KEY_1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1));
         context->SetBlockDim(compileInfoPtr->aicNum);
         size_t *workspaces = context->GetWorkspaceSizes(1);
+        OP_CHECK_NULL_WITH_CONTEXT(context, workspaces);
         // workspace上预留100M
         workspaces[0] = VALUE_100 * VALUE_1024 * VALUE_1024;
-        return true;
+        isEmpty = true;
+        return ge::GRAPH_SUCCESS;
     }
-    return false;
+    return ge::GRAPH_SUCCESS;
 }
 
-static bool IsEmptyInput(gert::TilingContext *context)
+static ge::graphStatus IsEmptyInput(gert::TilingContext *context, bool &isEmpty)
 {
+    isEmpty = false;
     auto attentionOutShape = context->GetOutputShape(ATTENTIONOUT_OUTPUT_INDEX);
     OP_CHECK_NULL_WITH_CONTEXT(context, attentionOutShape);
 
@@ -305,12 +313,13 @@ static bool IsEmptyInput(gert::TilingContext *context)
         |--------n*(blocks/coreNum+1)-------|-----m*(blocks/coreNum)------|<32Byte|
         */
         FlashAttentionScoreTilingData *emptyInputTiling = context->GetTilingData<FlashAttentionScoreTilingData>();
+        OP_CHECK_NULL_WITH_CONTEXT(context, emptyInputTiling);
         emptyInputTiling->reset();
         auto compileInfoPtr = reinterpret_cast<const FlashAttentionScoreCompileInfo *>(context->GetCompileInfo());
-        OP_CHECK_IF(compileInfoPtr == nullptr, OP_LOGE(context, "compileInfoPtr is null"), return false);
+        OP_CHECK_NULL_WITH_CONTEXT(context, compileInfoPtr);
         EmptyArgs emptyArgs;
         if (!GetEmptyArgs(emptyArgs, context, compileInfoPtr->aivNum, attentionOutShapeSize, softmaxSumShapeSize)) {
-            return false;
+            return ge::GRAPH_FAILED;
         }
         emptyInputTiling->emptyInputTilingData.set_coreNum(emptyArgs.coreNum);
         emptyInputTiling->emptyInputTilingData.set_attentionOutFormerNum(emptyArgs.attentionOutFormerNum);
@@ -326,15 +335,17 @@ static bool IsEmptyInput(gert::TilingContext *context)
         emptyInputTiling->emptyInputTilingData.set_attentionOutLastCoreIndex(emptyArgs.attentionOutLastCoreIndex);
         context->SetTilingKey(FA_EMPTY_TILING_KEY);
         auto platformInfoPtr = context->GetPlatformInfo();
-        OP_CHECK_IF(platformInfoPtr == nullptr, OP_LOGE(context, "platformInfoPtr is null"), return false);
+        OP_CHECK_NULL_WITH_CONTEXT(context, platformInfoPtr);
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
         context->SetBlockDim(ascendcPlatform.CalcTschBlockDim(emptyArgs.aivActualNum, 0, compileInfoPtr->aivNum));
         size_t *workspaces = context->GetWorkspaceSizes(1);
+        OP_CHECK_NULL_WITH_CONTEXT(context, workspaces);
         // workspace上预留100M
         workspaces[0] = VALUE_100 * VALUE_1024 * VALUE_1024;
-        return true;
+        isEmpty = true;
+        return ge::GRAPH_SUCCESS;
     }
-    return false;
+    return ge::GRAPH_SUCCESS;
 }
 
 ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *context)
@@ -348,14 +359,19 @@ ASCENDC_EXTERN_C ge::graphStatus TilingFlashAttentionScore(gert::TilingContext *
     OP_CHECK_IF(platformInfoPtr == nullptr, OP_LOGE(context, "platformInfoPtr is null"), return ge::GRAPH_FAILED);
 
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+    bool isEmpty = false;
     if (ascendcPlatform.GetCurNpuArch() == NpuArch::DAV_3510) {
         OP_LOGW(context, "Current npu arch is dav-3510.");
-        if (IsEmptyInputRegbase(context)) {
+        OP_CHECK_IF(IsEmptyInputRegbase(context, isEmpty) != ge::GRAPH_SUCCESS,
+                    OP_LOGE(context, "IsEmptyInputRegbase failed."), return ge::GRAPH_FAILED);
+        if (isEmpty) {
             return ge::GRAPH_SUCCESS;
         }
     } else {
         OP_LOGW(context, "Current npu arch is not dav-3510.");
-        if (IsEmptyInput(context)) {
+        OP_CHECK_IF(IsEmptyInput(context, isEmpty) != ge::GRAPH_SUCCESS, OP_LOGE(context, "IsEmptyInput failed."),
+                    return ge::GRAPH_FAILED);
+        if (isEmpty) {
             return ge::GRAPH_SUCCESS;
         }
     }
