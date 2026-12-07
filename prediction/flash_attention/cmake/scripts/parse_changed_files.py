@@ -83,8 +83,8 @@ class Module:
                     related_options.extend(self.options)
             except ValueError:
                 continue
-        # 关联 Options 去重
-        related_options = list(set(related_options))
+        # 关联 Options 去重并保持配置顺序
+        related_options = list(dict.fromkeys(related_options))
         return related_options
 
     def get_test_example_ops_test_options(self, f: Path) -> List[str]:
