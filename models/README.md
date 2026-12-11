@@ -2,6 +2,8 @@
 
 该目录用于存放行业模型与模型适配示例。
 
+模型总清单（含 AI4Science 社区生命科学模型索引）见 [MODEL_LIST.md](MODEL_LIST.md)。
+
 每个模型一个子目录，命名采用 snake_case（模型名小写、数字与下划线），目录组织参考 [cann-recipes-infer](https://gitcode.com/cann/cann-recipes-infer) 的 `models/<model>/` 结构：
 
 ```
