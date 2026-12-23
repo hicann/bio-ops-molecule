@@ -1,0 +1,18 @@
+{
+  "_comment": "Subset of the MONAI MAISI v1.0.2 132-class label map. Source: bundle configs/label_dict.json. Full map is intentionally not duplicated; see the bundle for all 132 classes.",
+  "bundle_label_version": 132,
+  "trachea": 57,
+  "airway_below_carina": 132,
+  "lung_lobes": {
+    "lul": 28,
+    "lll": 29,
+    "rul": 30,
+    "rml": 31,
+    "rll": 32
+  },
+  "heart": 115,
+  "aorta": 6,
+  "esophagus": 11,
+  "pulmonary_vein": 119,
+  "_note": "Left lung comes first in the MAISI 132-class scheme: 28=lul, 29=lll, 30=rul, 31=rml, 32=rll. Do not mix with TotalSegmentator numbering."
+}

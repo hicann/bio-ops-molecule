@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+examples/*.nii.gz
+*.log
+outputs/
+data/
+models/

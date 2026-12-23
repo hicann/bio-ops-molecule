@@ -1,0 +1,12 @@
+# torch / torch_npu / CANN 由运行环境提供，勿在此钉版
+# 实测组合: torch 2.10.0 + torch_npu 2.10.0.post7 + CANN 9.2.1, py3.12
+monai>=1.6,<1.7
+pyyaml            # monai.bundle 配置解析需要（不在 monai 基础依赖内）
+numpy>=1.26
+scipy>=1.13       # scripts/build_label.py 体部包络形态学
+SimpleITK>=2.5
+tqdm>=4.66
+einops            # monai 可选依赖，渲染链 autoencoder/attention 块使用
+# huggingface_hub  # 可选: docs/WEIGHTS.md 的 hf download 下载命令
+# TotalSegmentator>=2.18  # 可选: 标签制备 (scripts/build_label.py) 与
+#                         # TS 评价链 (scripts/op_profile.py --ts) 需要
